@@ -1,0 +1,597 @@
+/* Combat — warm, cozy 16-bit naval broadside (§12). Sprites from src/ui/art. */
+
+.combat {
+  position: relative;
+  max-width: 960px;
+  margin: 0 auto;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem 0.75rem 0;
+  overflow: hidden;
+}
+.combat > *:not(.scene) {
+  position: relative;
+  z-index: 1;
+}
+
+.combat--loading {
+  display: grid;
+  place-items: center;
+  color: var(--foam);
+  font-family: var(--font-display);
+}
+
+/* --- battle scene backdrop --- */
+.scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(180deg, #8fd0f0 0%, #b6e6f6 36%, var(--sea) 44%, var(--sea-deep) 100%);
+}
+.scene--img {
+  background-size: cover;
+  background-position: center;
+  image-rendering: pixelated;
+}
+.scene__island {
+  position: absolute;
+  left: 50%;
+  top: 32%;
+  transform: translateX(-50%);
+}
+.scene__foam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 43%;
+  height: 8px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.7) 0 10px, transparent 10px 22px);
+  animation: foam 5s linear infinite;
+}
+.cloud {
+  position: absolute;
+  opacity: 0.95;
+  animation: drift 60s linear infinite;
+}
+.cloud--a { top: 6%; left: 8%; animation-duration: 70s; }
+.cloud--b { top: 16%; left: 64%; animation-duration: 55s; }
+.cloud--c { top: 4%; left: 40%; animation-duration: 85s; }
+.cloud--d { top: 22%; left: 22%; animation-duration: 64s; }
+@keyframes drift {
+  from { transform: translateX(-30px); }
+  to { transform: translateX(30px); }
+}
+@keyframes foam {
+  from { background-position: 0 0; }
+  to { background-position: 44px 0; }
+}
+
+/* --- arena (the broadside) --- */
+.arena {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1.25rem 0.5rem;
+  min-height: 320px;
+  overflow-x: auto;
+}
+.side {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.side--player { justify-content: flex-end; }
+.side--enemy { justify-content: flex-start; }
+.arena__vs {
+  font-size: 1.5rem;
+  color: var(--foam);
+  text-shadow: 0 2px 0 var(--wood-dark);
+  opacity: 0.65;
+  padding: 0 0.4rem;
+}
+
+/* board: ranks are vertical columns, front rank toward the centre */
+.board {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.board__rank {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  justify-content: center;
+}
+
+/* shared pixel-card frame */
+.unit,
+.hcard,
+.gameover__panel {
+  border: 3px solid var(--wood-dark);
+  border-radius: 0;
+}
+
+/* --- ship panel --- */
+.shipp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 104px;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--foam);
+  font-family: var(--font-ui);
+  cursor: default;
+}
+.shipp--targetable {
+  cursor: crosshair;
+  filter: drop-shadow(0 0 8px var(--danger));
+}
+.shipp__sprite {
+  filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, 0.3));
+}
+.shipp__name {
+  font-size: 0.6rem;
+  text-align: center;
+  line-height: 1;
+  color: var(--foam);
+  text-shadow: 1px 1px 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink);
+}
+.shipp__bar {
+  position: relative;
+  width: 88px;
+  height: 0.95rem;
+  background: var(--wood-dark);
+  border: 2px solid var(--ink);
+  overflow: hidden;
+}
+.shipp__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: repeating-linear-gradient(90deg, var(--ok) 0 5px, #58923f 5px 7px);
+  transition: width 0.35s steps(8, end);
+}
+.shipp__hp {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.64rem;
+  color: var(--foam);
+  text-shadow: 0 1px 1px #000;
+}
+
+/* --- slots & units (parchment cards) --- */
+.slot {
+  width: 88px;
+  height: 92px;
+  border: 3px dashed var(--wood);
+  border-radius: 0;
+  background: rgba(58, 36, 22, 0.18);
+  color: var(--parchment-dim);
+  font-size: 1.6rem;
+  cursor: default;
+}
+.slot--selectable {
+  border-color: var(--brass);
+  color: var(--brass);
+  cursor: pointer;
+  animation: pulse 1s infinite;
+}
+
+.unit {
+  position: relative;
+  width: 88px;
+  height: 92px;
+  background: linear-gradient(var(--parchment), var(--parchment-dim));
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 3px;
+  font-family: var(--font-ui);
+  cursor: default;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -3px 0 rgba(0, 0, 0, 0.12), 0 3px 0 var(--wood-dark);
+}
+.unit--player {
+  box-shadow: inset 0 0 0 2px var(--teal), inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 3px 0 var(--wood-dark);
+}
+.unit--enemy {
+  box-shadow: inset 0 0 0 2px var(--danger), inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 3px 0 var(--wood-dark);
+}
+.unit--actionable {
+  cursor: pointer;
+  outline: 3px solid var(--brass);
+  filter: drop-shadow(0 0 5px var(--brass));
+}
+.unit--targetable {
+  cursor: crosshair;
+  outline: 3px solid var(--danger);
+  filter: drop-shadow(0 0 5px var(--danger));
+}
+.unit--selected {
+  outline: 4px solid var(--foam);
+}
+.unit--guard {
+  border-color: #4a7fb5;
+}
+.unit__sprite {
+  margin-top: 1px;
+}
+.unit__name {
+  font-size: 0.56rem;
+  text-align: center;
+  line-height: 1;
+  color: var(--wood-dark);
+  font-weight: 700;
+}
+.unit__guard {
+  position: absolute;
+  top: -10px;
+  color: #3f74ad;
+  font-size: 1rem;
+  text-shadow: 1px 1px 0 var(--parchment);
+}
+.ustatus {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: flex;
+  gap: 2px;
+}
+.ustatus__b {
+  font-size: 0.56rem;
+  padding: 0 2px;
+  background: rgba(58, 36, 22, 0.85);
+  color: var(--parchment);
+}
+.ustatus--poison { color: #9fe07a; }
+.ustatus--curse { color: #cdaaff; }
+.ustatus--stun { color: #ffd166; }
+
+/* --- stats --- */
+.stats {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0 2px;
+  margin-top: auto;
+}
+.stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.stat svg { display: block; }
+.stat--atk { color: #b8761e; }
+.stat--hp { color: #c0432f; }
+
+/* --- keywords --- */
+.kw { display: flex; gap: 2px; }
+.kw__badge {
+  font-size: 0.7rem;
+  color: var(--wood-dark);
+  line-height: 1;
+}
+
+/* --- status / control bar --- */
+.combat__status {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.7rem;
+  background: linear-gradient(var(--wood), var(--wood-dark));
+  border: 3px solid var(--wood-dark);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18);
+  color: var(--foam);
+}
+.combat__banner {
+  color: var(--brass);
+  font-size: 1rem;
+}
+.combat__hint {
+  font-size: 0.85rem;
+  color: var(--parchment);
+}
+.combat__spacer { flex: 1; }
+.morale { display: flex; gap: 3px; }
+.morale__pip {
+  width: 15px;
+  height: 15px;
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--wood-dark);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.3);
+}
+.morale__pip--full {
+  background: var(--brass);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -2px 0 rgba(0, 0, 0, 0.2);
+}
+
+/* --- hand (on the ship's deck) --- */
+.combat__hand {
+  display: flex;
+  gap: 0.45rem;
+  justify-content: center;
+  flex-wrap: wrap;
+  min-height: 126px;
+  padding: 0.7rem 0.5rem 0.9rem;
+  background: repeating-linear-gradient(90deg, var(--wood) 0 16px, var(--wood-dark) 16px 18px);
+  border-top: 3px solid var(--wood-dark);
+}
+.hcard {
+  position: relative;
+  width: 84px;
+  height: 116px;
+  background: linear-gradient(var(--parchment), var(--parchment-dim));
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 3px 3px;
+  font-family: var(--font-ui);
+  cursor: pointer;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -3px 0 rgba(0, 0, 0, 0.12), 0 3px 0 var(--wood-dark);
+}
+.hcard__cost {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  background: var(--brass);
+  color: var(--ink);
+  border: 3px solid var(--wood-dark);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.hcard__sprite { margin-top: 2px; }
+.hcard__name {
+  font-size: 0.58rem;
+  text-align: center;
+  line-height: 1;
+  color: var(--wood-dark);
+  font-weight: 700;
+}
+.hcard__type {
+  font-size: 0.56rem;
+  color: var(--wood);
+  margin-top: auto;
+}
+.hcard--playable {
+  outline: 3px solid var(--brass);
+  filter: drop-shadow(0 0 6px var(--brass));
+}
+.hcard--selected {
+  outline: 3px solid var(--ok);
+  transform: translateY(-10px);
+}
+.hcard--dim { opacity: 0.5; }
+.combat__handempty { color: var(--parchment); align-self: center; }
+
+/* --- game over --- */
+.gameover {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 40, 60, 0.7);
+  display: grid;
+  place-items: center;
+  z-index: 10;
+}
+.gameover__panel {
+  background: linear-gradient(var(--parchment), var(--parchment-dim));
+  border-width: 4px;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.5), 0 6px 0 var(--wood-dark);
+  padding: 1.5rem 2rem;
+  text-align: center;
+  color: var(--ink);
+}
+.gameover__win {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  color: var(--wood-dark);
+  text-shadow: 0 2px 0 var(--brass);
+}
+.gameover__lose {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: var(--danger);
+  text-shadow: 0 2px 0 var(--wood-dark);
+}
+.gameover__actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+  margin-top: 1.25rem;
+}
+
+/* --- fx --- */
+.unit.fx-hit { animation: shake 0.35s steps(5, end), flash-red 0.35s ease; }
+.shipp.fx-hit { animation: flash-red 0.4s ease, shake 0.35s steps(5, end); }
+/* Attacks lunge toward the centre of the broadside: player → right, enemy → left. */
+.unit--player.fx-attack { animation: lunge-right 0.3s ease; z-index: 2; }
+.unit--enemy.fx-attack { animation: lunge-left 0.3s ease; z-index: 2; }
+.fx-attack { z-index: 2; }
+.fx-guard { animation: flash-blue 0.4s ease; }
+.fx-heal { animation: flash-green 0.45s ease, pop 0.45s ease; }
+.fx-status { animation: flash-purple 0.45s ease, shake 0.3s steps(4, end); }
+.fx-buff { animation: flash-gold 0.45s ease, pop 0.4s ease; }
+/* Death: fade + scale-down (rendered as a transient ghost in the dead unit's cell). */
+.unit--ghost { animation: death 0.5s ease forwards; pointer-events: none; }
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+@keyframes lunge-right {
+  0%, 100% { transform: translateX(0); }
+  45% { transform: translateX(16px) scale(1.08); }
+}
+@keyframes lunge-left {
+  0%, 100% { transform: translateX(0); }
+  45% { transform: translateX(-16px) scale(1.08); }
+}
+@keyframes pop {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.18); }
+}
+@keyframes death {
+  0% { opacity: 1; transform: scale(1) rotate(0); }
+  100% { opacity: 0; transform: scale(0.3) rotate(10deg); }
+}
+@keyframes flash-red {
+  0%, 100% { filter: none; }
+  50% { filter: brightness(1.6) sepia(1) hue-rotate(-30deg) saturate(4); }
+}
+@keyframes flash-blue {
+  0%, 100% { filter: none; }
+  50% { filter: brightness(1.4) sepia(1) hue-rotate(160deg) saturate(3); }
+}
+@keyframes flash-green {
+  0%, 100% { filter: none; }
+  50% { filter: brightness(1.4) sepia(1) hue-rotate(60deg) saturate(3); }
+}
+@keyframes flash-purple {
+  0%, 100% { filter: none; }
+  50% { filter: brightness(1.4) sepia(1) hue-rotate(230deg) saturate(4); }
+}
+@keyframes flash-gold {
+  0%, 100% { filter: none; }
+  50% { filter: brightness(1.5) sepia(1) hue-rotate(5deg) saturate(4); }
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* --- relic tray (carried relics; activated ones are clickable when usable) --- */
+.relictray {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 0.3rem 0.5rem 0;
+}
+.relicpin {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  background: linear-gradient(var(--parchment), var(--parchment-dim));
+  border: 3px solid var(--wood-dark);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5);
+  cursor: default;
+  image-rendering: pixelated;
+}
+.relicpin--activated {
+  border-color: var(--brass-dim);
+}
+.relicpin--usable {
+  cursor: pointer;
+  border-color: var(--brass);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 0 8px var(--brass);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.relicpin--usable:hover {
+  filter: brightness(1.1);
+}
+.relicpin:disabled {
+  opacity: 0.7;
+}
+
+/* --- card text in hand (always shown) --- */
+.hcard__text {
+  font-size: 0.56rem;
+  line-height: 1.2;
+  color: var(--ink);
+  opacity: 0.85;
+  text-align: center;
+  padding: 0 2px;
+  margin-top: 1px;
+}
+
+/* --- board unit hover tooltip (card text) --- */
+.unit {
+  position: relative;
+}
+.unit__tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  width: 150px;
+  z-index: 5;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.4rem 0.5rem;
+  background: linear-gradient(var(--parchment), var(--parchment-dim));
+  border: 3px solid var(--wood-dark);
+  box-shadow: 0 3px 0 var(--wood-dark), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+  color: var(--ink);
+  font-size: 0.6rem;
+  line-height: 1.25;
+  text-align: left;
+  pointer-events: none;
+}
+.unit__tip b {
+  color: var(--wood-dark);
+  font-size: 0.66rem;
+}
+.unit:hover .unit__tip {
+  display: flex;
+}
+
+/* --- enemy action toast (what the enemy just played) --- */
+.enemytoast {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 0.4rem 1rem;
+  background: linear-gradient(var(--danger), #a23426);
+  border: 3px solid var(--wood-dark);
+  box-shadow: 0 3px 0 var(--wood-dark), inset 0 2px 0 rgba(255, 255, 255, 0.25);
+  color: var(--foam);
+  animation: toast-in 0.25s ease, pulse 1.2s ease-in-out 0.25s infinite;
+}
+.enemytoast__label {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.85;
+}
+.enemytoast__name {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+@keyframes toast-in {
+  0% { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+  100% { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
