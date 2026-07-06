@@ -69,7 +69,8 @@ Style contract: **`docs/asset-spec.md`** (8-bit, ¾ top-down, locked palette, pe
 ready-made prompt templates). Paths ARE the keys — no registration:
 `src/assets/crew/<cardId>.png` · `command/<cardId>.png` · `boat/<boatId>.png` · `relic/<relicId>.png`
 · `captain/<captainId>.png` · `scene/battle_bg.png`. Print every needed key + coverage:
-`npx vitest run tests/art/coverage.test.ts`. Downscale to the per-kind source size (crew 48², boat 96²,
-relic 32², captain 64²) so pixels stay crisp. Single PNG = static; animation = Aseprite sheet + JSON
+`npx vitest run tests/art/coverage.test.ts`. After each batch run
+`powershell -File scripts/downscale-assets.ps1` (nearest-neighbor to per-kind source sizes — crew 48²,
+boat 96², relic 32², captain 64² — idempotent). Single PNG = static; animation = Aseprite sheet + JSON
 at `<key>.json` (see `src/assets/README.md`). Free-tier daily cap: generate a few across types,
 eyeball for consistency, then batch. 2D only.
