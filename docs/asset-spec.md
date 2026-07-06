@@ -74,10 +74,11 @@ Scene: `<golden rule, opaque> Top-down open sea with foamy waves and dark rocky 
 
 ## 6. Practical notes
 
-- **Resolution:** generated art (e.g. 1024²) is scaled DOWN in-game and rendered `image-rendering:
-  pixelated`. For crisp pixels, downscale each asset to its source size above (48/96/…) before committing —
-  run **`powershell -File scripts/downscale-assets.ps1`** after each generation batch (nearest-neighbor,
-  in place, idempotent; scenes untouched). Big smooth renders look mushy otherwise.
+- **Processing:** generate SPRITES on a **plain solid white background**, then run
+  **`powershell -File scripts/process-assets.ps1`** after each batch. It crops to the sprite,
+  nearest-neighbor downscales to the source size above (48/96/…), and keys the white margin to
+  transparent (interior whites preserved). In place, idempotent; scenes left full-size + opaque. Big
+  smooth renders look mushy in-game otherwise.
 - **Static only for now:** a single PNG = a static sprite (the game's static render tier). Per-state
   animation (idle/attack/hurt/death) needs an **Aseprite sprite-sheet PNG + `<key>.json`** — a later,
   hand-made pass; Gemini won't produce clean sheets. See `src/assets/README.md` §"Tier 2".
