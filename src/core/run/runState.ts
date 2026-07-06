@@ -5,9 +5,10 @@
  * The deck is a list of `DeckEntry` (a card id + upgrade level + per-run uid so removal/upgrade can
  * target a specific copy). `resolveDeck` turns it into combat-ready `Card[]` (upgrades applied).
  */
-import type { Boat, CaptainId, Card, Relic } from '@/schema';
+import type { Boat, Cannon, CaptainId, Card, Relic } from '@/schema';
 import { createRng, type Rng } from '@/core/rng';
-import { STARTING_BOAT, cardById } from '@/content';
+import { STARTING_BOAT, STARTING_CANNON, cardById } from '@/content';
+import { DEFAULT_DIFFICULTY, type Difficulty } from '@/config/ai';
 import { applyUpgrades, maxUpgradeLevel } from './upgrades';
 import { generateMap, type GameMap } from './map';
 
@@ -33,6 +34,8 @@ export interface RunState {
   gold: number;
   deck: DeckEntry[];
   relics: Relic[];
+  /** Cannons fitted to the ship — each = +1 Captain Command per turn (capped by `boat.cannonSlots`). */
+  cannons: Cannon[];
   map: GameMap;
   /** Current node id, or `null` before the first node is chosen. */
   nodeId: string | null;
@@ -44,9 +47,11 @@ export interface RunState {
   upgradeCap: number;
   /** Battles won this run — feeds achievement evaluation (§11). */
   battlesWon: number;
+  /** Global AI difficulty for the run — scales every enemy's AI profile (config/ai.ts). */
+  difficulty: Difficulty;
 }
 
-export function createRun(opts: { captain: CaptainId; seed?: number; boat?: Boat; upgradeCap: number }): RunState {
+export function createRun(opts: { captain: CaptainId; seed?: number; boat?: Boat; upgradeCap: number; difficulty?: Difficulty }): RunState {
   const seed = opts.seed ?? (Date.now() & 0xffffffff) >>> 0;
   const rng = createRng(seed);
   const boat = opts.boat ?? STARTING_BOAT;
@@ -60,6 +65,7 @@ export function createRun(opts: { captain: CaptainId; seed?: number; boat?: Boat
     gold: STARTING_GOLD,
     deck: [],
     relics: [],
+    cannons: [STARTING_CANNON, STARTING_CANNON], // opens with the Sloop's 2 slots fitted → 2 Captain Commands/turn
     map: generateMap(rng),
     nodeId: null,
     cleared: [],
@@ -67,13 +73,14 @@ export function createRun(opts: { captain: CaptainId; seed?: number; boat?: Boat
     nextUid: 0,
     upgradeCap: opts.upgradeCap,
     battlesWon: 0,
+    difficulty: opts.difficulty ?? DEFAULT_DIFFICULTY,
   };
 }
 
 // --- deck ops ----------------------------------------------------------------
 
-export function addCard(run: RunState, cardId: string): void {
-  run.deck.push({ uid: `c${run.nextUid++}`, cardId, upgradeLevel: 0 });
+export function addCard(run: RunState, cardId: string, upgradeLevel = 0): void {
+  run.deck.push({ uid: `c${run.nextUid++}`, cardId, upgradeLevel });
 }
 
 export function removeCard(run: RunState, uid: string): void {
@@ -121,6 +128,20 @@ export function repair(run: RunState, amount: number): void {
   run.shipHP = Math.min(run.shipMaxHP, run.shipHP + amount);
 }
 
+// --- cannons -----------------------------------------------------------------
+
+/** Empty cannon slots left on the current ship. */
+export function cannonSlotsFree(run: RunState): number {
+  return Math.max(0, (run.boat.cannonSlots ?? 0) - run.cannons.length);
+}
+
+/** Fit a cannon into a free slot (no-op if the ship is full). Each = +1 Captain Command/turn. */
+export function addCannon(run: RunState, cannon: Cannon): boolean {
+  if (cannonSlotsFree(run) <= 0) return false;
+  run.cannons.push(cannon);
+  return true;
+}
+
 export function addGold(run: RunState, amount: number): void {
   run.gold += amount;
 }
@@ -129,6 +150,35 @@ export function spendGold(run: RunState, amount: number): boolean {
   if (run.gold < amount) return false;
   run.gold -= amount;
   return true;
+}
+
+// --- acts --------------------------------------------------------------------
+
+/** The themed name of an act (§9). */
+export function actName(act: number): string {
+  return act === 1 ? 'The Trade Lanes' : act === 2 ? 'The Deep' : act === 3 ? 'The Ghost Tide' : `Act ${act}`;
+}
+
+/** Fraction of max hull restored for beating an act boss (designer choice — a partial patch-up). */
+const ACT_CLEAR_HEAL_FRACTION = 0.25;
+
+/** DEV ONLY (§0): jump straight to an act for playtesting — full heal + a fresh map at that act. */
+export function devSetAct(run: RunState, act: number): void {
+  run.act = Math.max(1, act);
+  run.shipHP = run.shipMaxHP;
+  run.map = generateMap(run.rng);
+  run.nodeId = null;
+  run.cleared = [];
+}
+
+/** Advance to the next act: bump the counter, patch the hull 25%, and roll a new map. */
+export function advanceAct(run: RunState): void {
+  run.act += 1;
+  const heal = Math.floor(run.shipMaxHP * ACT_CLEAR_HEAL_FRACTION);
+  run.shipHP = Math.min(run.shipMaxHP, run.shipHP + heal);
+  run.map = generateMap(run.rng);
+  run.nodeId = null;
+  run.cleared = [];
 }
 
 // --- map traversal -----------------------------------------------------------

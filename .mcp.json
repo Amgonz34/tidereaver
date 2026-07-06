@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "asset-gen": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["mcp-game-asset-gen"],
+      "env": {
+        "GEMINI_API_KEY": "${GEMINI_API_KEY}",
+        "ALLOWED_TOOLS": "gemini_generate_image,generate_character_sheet,generate_texture"
+      }
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { createRng } from '@/core/rng';
 import {
   addCard,
   addRelic,
+  advanceAct,
   applyUpgrades,
   availableNext,
   canUpgrade,
@@ -13,12 +14,15 @@ import {
   removeCard,
   resolveDeck,
   rollCardChoices,
+  rollReward,
+  rollShop,
+  rollUpgradeChoices,
   rollSignatureRelics,
   spendGold,
   upgradeCard,
 } from '@/core/run';
 import { DRAFT_CHOICES } from '@/config/constants';
-import { RELICS } from '@/content';
+import { BLACK_MARKET_CARDS, PLAYER_CARDS, RELICS } from '@/content';
 
 describe('upgrades', () => {
   it('applies stat deltas in order and never mutates the base card', () => {
@@ -82,6 +86,19 @@ describe('run state', () => {
     expect(run.deck).toHaveLength(0);
   });
 
+  it('advancing an act bumps the counter, patches the hull 25%, and rolls a fresh map', () => {
+    const run = createRun({ captain: 'davy_jones', seed: 9, upgradeCap: 2 });
+    run.shipHP = 5;
+    const oldMap = run.map;
+    advanceAct(run);
+    expect(run.act).toBe(2);
+    expect(run.shipHP).toBe(5 + Math.floor(run.shipMaxHP * 0.25)); // a 25% patch-up, not a full heal
+    expect(run.shipHP).toBeLessThan(run.shipMaxHP);
+    expect(run.nodeId).toBeNull();
+    expect(run.cleared).toHaveLength(0);
+    expect(run.map).not.toBe(oldMap); // a fresh map was rolled for the new act
+  });
+
   it('Reinforced Hull raises max ship HP; gold is spendable', () => {
     const run = createRun({ captain: 'burke', seed: 1, upgradeCap: 2 });
     const before = run.shipMaxHP;
@@ -91,6 +108,81 @@ describe('run state', () => {
     expect(spendGold(run, 30)).toBe(true);
     expect(run.gold).toBe(30);
     expect(spendGold(run, 100)).toBe(false);
+  });
+});
+
+describe('reward tiers', () => {
+  it('reckoning gives all three; bounty gives gold + relic; skirmish gives exactly one outcome', () => {
+    const run = createRun({ captain: 'blackbeard', seed: 1, upgradeCap: 2 });
+    const reck = rollReward(run.rng, run, 'reckoning');
+    expect(reck.gold).toBeGreaterThan(0);
+    expect(reck.cards.length).toBeGreaterThan(0);
+    expect(reck.relics.length).toBeGreaterThan(0);
+
+    const bounty = rollReward(run.rng, run, 'bounty');
+    expect(bounty.gold).toBeGreaterThan(0);
+    expect(bounty.cards).toHaveLength(0);
+    expect(bounty.relics.length).toBeGreaterThan(0);
+
+    for (let i = 0; i < 40; i++) {
+      const s = rollReward(run.rng, run, 'skirmish');
+      const outcomes = [s.gold > 0, s.cards.length > 0, s.relics.length > 0, s.upgrades.length > 0].filter(Boolean).length;
+      expect(outcomes).toBe(1); // exactly one of gold / card / relic / upgrade
+    }
+  });
+
+  it('the upgrade choice offers only upgradeable cards (and none when there are none)', () => {
+    const run = createRun({ captain: 'blackbeard', seed: 2, upgradeCap: 2 });
+    expect(rollUpgradeChoices(run.rng, run)).toHaveLength(0); // empty deck → no upgrade outcome
+
+    addCard(run, 'neutral_deck_swab'); // has an upgrade path
+    addCard(run, 'neutral_corsair');
+    const choices = rollUpgradeChoices(run.rng, run);
+    expect(choices.length).toBe(2); // only the two upgradeable cards (fewer than 3)
+    expect(choices.every((c) => c.level === 1 && c.uid && c.card)).toBe(true);
+  });
+});
+
+describe('map ports', () => {
+  it('places ports only in the back half of the route', () => {
+    for (const seed of [1, 2, 3, 7, 11]) {
+      const map = generateMap(createRng(seed));
+      const portStart = Math.max(1, Math.floor((map.rows.length - 2) * 0.5));
+      for (const node of Object.values(map.nodes)) {
+        if (node.type === 'port') expect(node.row).toBeGreaterThanOrEqual(portStart);
+      }
+    }
+  });
+
+  it('only ever flags a PORT node as black market', () => {
+    for (const seed of [1, 2, 3, 7, 11, 13, 17, 23]) {
+      for (const node of Object.values(generateMap(createRng(seed)).nodes)) {
+        if (node.blackMarket) expect(node.type).toBe('port');
+      }
+    }
+  });
+});
+
+describe('black market shop', () => {
+  it('stocks more goods, pricier and pre-upgraded, vs a standard port', () => {
+    const std = rollShop(createRng(5), false);
+    const black = rollShop(createRng(5), true);
+    const cards = (s: typeof std) => s.filter((i) => i.kind === 'card');
+    expect(cards(std).every((c) => c.kind === 'card' && c.level === 0)).toBe(true);
+    expect(cards(black).length).toBeGreaterThan(cards(std).length); // 4 vs 3
+    expect(cards(black).every((c) => c.kind === 'card' && c.level === 1)).toBe(true); // pre-upgraded
+    // two relics on the black market vs one standard
+    expect(black.filter((i) => i.kind === 'relic').length).toBe(2);
+    expect(std.filter((i) => i.kind === 'relic').length).toBe(1);
+  });
+
+  it('keeps exclusives out of the draftable pool but stocks them (and they resolve when bought)', () => {
+    const draftable = new Set(PLAYER_CARDS.map((c) => c.id));
+    for (const c of BLACK_MARKET_CARDS) expect(draftable.has(c.id)).toBe(false); // never in draft/standard shop
+    const exclusiveIds = new Set(BLACK_MARKET_CARDS.map((c) => c.id));
+    const black = rollShop(createRng(5), true);
+    expect(black.some((i) => i.kind === 'card' && exclusiveIds.has(i.card.id))).toBe(true); // a black market stocks them
+    expect(() => cardById(BLACK_MARKET_CARDS[0]!.id)).not.toThrow(); // a purchased copy resolves in the deck
   });
 });
 

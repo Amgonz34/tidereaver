@@ -35,6 +35,7 @@ export function applyTurnStartGuards(state: BattleState, side: SideState): void 
   if (!hasRelic(side, 'iron_discipline')) return;
   let any = false;
   for (const unit of unitsInRow(side, 0)) {
+    if (unit.guardDown) continue; // the player deliberately lowered this — don't force it back up
     if (!unit.keywords.includes('on_guard')) unit.keywords.push('on_guard');
     if (!unit.onGuard) {
       unit.onGuard = true;

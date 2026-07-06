@@ -15,7 +15,7 @@ export const BURKE_CARDS: readonly Card[] = [
     upgrades: [{ health: '+2' }, { attack: '+1' }],
   },
   {
-    id: 'burke_guardsman', name: 'Guardsman', type: 'crewmate', class: 'burke', cost: 3, attack: 3, health: 5,
+    id: 'burke_guardsman', name: 'Guardsman', type: 'crewmate', class: 'burke', cost: 3, attack: 4, health: 5,
     keywords: ['on_guard'], text: 'On Guard.', art: 'crew/burke_guardsman',
     upgrades: [{ health: '+2' }, { attack: '+1' }],
   },
@@ -32,7 +32,7 @@ export const BURKE_CARDS: readonly Card[] = [
     upgrades: [{ health: '+2' }, { attack: '+1' }],
   },
   {
-    id: 'burke_marine', name: 'Marine', type: 'crewmate', class: 'burke', cost: 2, attack: 3, health: 3,
+    id: 'burke_marine', name: 'Marine', type: 'crewmate', class: 'burke', cost: 2, attack: 3, health: 4,
     keywords: [], text: 'A disciplined line soldier — and Burke wants someone who can actually swing.', art: 'crew/burke_marine',
     upgrades: [{ health: '+1' }, { attack: '+1' }],
   },
@@ -69,21 +69,30 @@ export const BURKE_CARDS: readonly Card[] = [
     upgrades: [{ setText: 'Rally: your front row gains +2/+2 and On Guard.', addEffect: { trigger: null, effect: { action: 'buff', target: 'ally_front_row', attack: 1, health: 0 } } }],
   },
   {
+    id: 'burke_raking_fire', name: 'Raking Fire', type: 'command', class: 'burke', cost: 1,
+    keywords: [], text: 'Deal 2 damage to all enemy crew.', art: 'command/burke_raking_fire',
+    effects: [{ action: 'damage', target: 'enemy_all', value: 2 }], targeting: 'none',
+    upgrades: [
+      { setText: 'Deal 3 damage to all enemy crew.', addEffect: { trigger: null, effect: { action: 'damage', target: 'enemy_all', value: 1 } } },
+      { setText: 'Deal 3 damage to all enemy crew. Rally: your front row gains On Guard.', addKeyword: 'rally', addEffect: { trigger: null, effect: { action: 'grant_keyword', target: 'ally_front_row', keyword: 'on_guard' } } },
+    ],
+  },
+  {
     id: 'burke_brace', name: 'Brace for Impact', type: 'command', class: 'burke', cost: 1,
     keywords: ['rally'], text: 'Rally: your whole crew gains On Guard.', art: 'command/burke_brace',
     effects: [{ action: 'grant_keyword', target: 'ally_all', keyword: 'on_guard' }], targeting: 'none',
     upgrades: [{ setText: 'Rally: your whole crew gains On Guard and +0/+1.', addEffect: { trigger: null, effect: { action: 'buff', target: 'ally_all', attack: 0, health: 1 } } }],
   },
   {
-    id: 'burke_fusillade', name: 'Fusillade', type: 'command', class: 'burke', cost: 4,
+    id: 'burke_fusillade', name: 'Fusillade', type: 'command', class: 'burke', cost: 3,
     keywords: ['dead_shot'], text: 'Deal 6 damage to any target.', art: 'command/burke_fusillade',
     effects: [{ action: 'damage', target: 'chosen', value: 6 }], targeting: 'enemy_any',
     upgrades: [{ cost: '-1' }, { setText: 'Deal 8 damage to any target.', addEffect: { trigger: null, effect: { action: 'damage', target: 'chosen', value: 2 } } }],
   },
   {
     id: 'burke_signal_fire', name: 'Signal Fire', type: 'command', class: 'burke', cost: 2,
-    keywords: ['dead_shot'], text: 'Dead Shot. Deal 4 damage to any target.', art: 'command/burke_signal_fire',
-    effects: [{ action: 'damage', target: 'chosen', value: 4 }], targeting: 'enemy_any',
+    keywords: ['dead_shot'], text: 'Dead Shot. Deal 5 damage to any target.', art: 'command/burke_signal_fire',
+    effects: [{ action: 'damage', target: 'chosen', value: 5 }], targeting: 'enemy_any',
     upgrades: [{ setText: 'Dead Shot. Deal 5 damage to any target.', addEffect: { trigger: null, effect: { action: 'damage', target: 'chosen', value: 1 } } }],
   },
 ];

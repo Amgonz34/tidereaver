@@ -10,13 +10,13 @@ import type { Card } from '@/schema';
 
 export const DAVY_JONES_CARDS: readonly Card[] = [
   {
-    id: 'dj_ghoul', name: 'Drowned Ghoul', type: 'crewmate', class: 'davy_jones', cost: 2, attack: 2, health: 2,
+    id: 'dj_ghoul', name: 'Drowned Ghoul', type: 'crewmate', class: 'davy_jones', cost: 2, attack: 2, health: 3,
     keywords: ['resurface'], text: 'Resurface: return this from the Depths to your discard pile.', art: 'crew/dj_ghoul',
     triggers: { on_death: [{ action: 'return_from_depths', target: 'self' }] },
     upgrades: [{ health: '+1' }, { attack: '+1' }],
   },
   {
-    id: 'dj_revenant', name: 'Revenant', type: 'crewmate', class: 'davy_jones', cost: 3, attack: 3, health: 2,
+    id: 'dj_revenant', name: 'Revenant', type: 'crewmate', class: 'davy_jones', cost: 3, attack: 3, health: 3,
     keywords: ['resurface'], text: 'Resurface: return this from the Depths to your discard pile.', art: 'crew/dj_revenant',
     triggers: { on_death: [{ action: 'return_from_depths', target: 'self' }] },
     upgrades: [{ health: '+1' }, { attack: '+1' }],

@@ -36,11 +36,13 @@ export type CombatEvent =
   | { type: 'death'; side: Side; unitId: UnitId; cardId: string; art: string; row: number; col: number; toDepths: boolean }
   | { type: 'resurface'; side: Side; cardId: string } // a card returned from the Depths to discard
   | { type: 'guard_negated'; unitId: UnitId } // On Guard absorbed a damage instance
+  | { type: 'guard_toggled'; unitId: UnitId; on: boolean } // crew spent its action to raise/lower its shield
   | { type: 'reshuffle'; side: Side } // discard pile reshuffled into an empty draw pile
   | { type: 'morale_changed'; side: Side; morale: number }
   | { type: 'relic_activated'; side: Side; relicId: string } // an activated relic was used (free, 1/battle)
   | { type: 'relic_triggered'; side: Side; relicId: string } // a passive relic fired (Black Flag, etc.)
   | { type: 'boss_lockdown'; side: Side; which: number } // Thorn's Lockdown fired (which = 1 or 2)
+  | { type: 'boss_phase'; side: Side; solid: boolean } // the Wraith turned solid (true) or faded to mist (false)
   | { type: 'battle_end'; winner: Side };
 
 export type CombatEventType = CombatEvent['type'];

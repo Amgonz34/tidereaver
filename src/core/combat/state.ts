@@ -8,11 +8,16 @@
  */
 import type { Rng } from '@/core/rng';
 import type { Boat, BossId, Card, KeywordId, StatusId } from '@/schema';
+import type { AiProfile } from '@/config/ai';
 import type { CombatEvent, Side, UnitId } from './events';
 
-/** Scripted boss state for the active side (only Thorn so far, §14). */
+/** Scripted boss state for the active side (Thorn / Kraken, §14). */
 export interface BossState {
   kind: BossId;
+  /** Kraken: how many body-HP thresholds (50%, 25%) have already triggered a full tentacle re-summon. */
+  krakenPhasesDone?: number;
+  /** Wraith: current hull phase — true = solid (hull exposed), false/undefined = intangible (untouchable). */
+  wraithSolid?: boolean;
 }
 
 /** A specific copy of a card definition inside a battle (duplicates allowed → unique instanceId). */
@@ -71,6 +76,11 @@ export interface CrewUnit {
   summonedThisTurn: boolean;
   /** On Guard active: negates the next damage instance AND cannot attack while active. */
   onGuard: boolean;
+  /**
+   * The player MANUALLY lowered this crew's guard (via the toggle) — so passive turn-start re-raises
+   * (Iron Discipline) must respect that and leave it down. Cleared when the player raises it again.
+   */
+  guardDown?: boolean;
   /** Stun: misses this turn's action (set by the Stun keyword in the keyword phase). */
   skipTurn: boolean;
   statuses: StatusInstance[];
@@ -84,6 +94,13 @@ export interface SideState {
   shipMaxHP: number;
   morale: number;
   moraleMax: number;
+  /**
+   * Captain-command budget per turn = equipped cannons (§ cannon slots). `undefined` = unlimited
+   * (enemies for now). Commands still cost Morale on top of consuming a cannon this turn.
+   */
+  cannons?: number;
+  /** Captain commands already played this turn (reset each turn; capped by `cannons`). */
+  commandsThisTurn: number;
   /** How many turns THIS side has taken — drives its Morale curve. */
   turnsTaken: number;
   hand: CardInstance[];
@@ -106,6 +123,10 @@ export interface SideState {
   relicState: RelicBattleState;
   /** Scripted boss state, if this side is a named boss (Thorn). */
   bossState?: BossState;
+  /** The AI profile driving this side (enemy only in practice); see config/ai.ts. */
+  aiProfile?: AiProfile;
+  /** §13 no-ship formation: no hull — defeated when its last crewmate dies (monster groups, solo beasts). */
+  noShip?: boolean;
 }
 
 export interface BattleState {
@@ -135,6 +156,12 @@ export interface SideSetup {
   relics?: readonly string[];
   /** Boss id, if this side runs a scripted boss mechanic (Thorn). */
   boss?: BossId;
+  /** AI profile driving this side's controller (enemy); resolved by the caller from config/ai.ts. */
+  aiProfile?: AiProfile;
+  /** §13 no-ship formation (monster group / solo beast): no hull; defeated when its last crew dies. */
+  noShip?: boolean;
+  /** Captain-command budget per turn = equipped cannons (undefined = unlimited). Player-only for now. */
+  cannons?: number;
 }
 
 export interface CreateBattleOpts {
@@ -159,6 +186,17 @@ export function opponentSide(side: Side): Side {
   return side === 'player' ? 'enemy' : 'player';
 }
 
+/**
+ * Whether a side's hull can be damaged at all right now. True normally; FALSE while the Wraith boss is
+ * in its intangible phase (its ghost hull can't be touched — not by attacks, Dead-Shot commands, or
+ * spillover — only its spectral crew are vulnerable until it turns solid). See boss.ts `wraithPhase`.
+ */
+export function hullTargetable(side: SideState): boolean {
+  const boss = side.bossState;
+  if (boss?.kind === 'wraith') return !!boss.wraithSolid;
+  return true;
+}
+
 function emptyGrid(rows: number, cols: number): (UnitId | null)[][] {
   return Array.from({ length: rows }, () => Array.from({ length: cols }, () => null));
 }
@@ -177,6 +215,8 @@ function makeSide(side: Side, setup: SideSetup, rng: Rng): SideState {
     shipMaxHP: setup.shipMaxHP ?? setup.boat.shipHP,
     morale: 0,
     moraleMax: 0,
+    cannons: setup.cannons,
+    commandsThisTurn: 0,
     turnsTaken: 0,
     hand: [],
     draw: rng.shuffle(instances),
@@ -197,6 +237,8 @@ function makeSide(side: Side, setup: SideSetup, rng: Rng): SideState {
       deadShotThisTurn: false,
     },
     bossState: setup.boss ? { kind: setup.boss } : undefined,
+    aiProfile: setup.aiProfile,
+    noShip: setup.noShip,
   };
 }
 

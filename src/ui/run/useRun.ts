@@ -7,37 +7,43 @@
  * - Pass a `resumeFrom` run to continue a saved run straight at the map.
  */
 import { useReducer, useRef, useState } from 'react';
-import { CARD_UPGRADE_CAP } from '@/config/constants';
-import { boatById } from '@/content';
+import { CARD_UPGRADE_CAP, DESIGNED_ACTS } from '@/config/constants';
+import { difficultyStatScale, resolveAiProfile, scaleEnemyBoat, scaleEnemyCard } from '@/config/ai';
+import { boatById, STARTING_CANNON } from '@/content';
 import type { CaptainId, Card, Relic } from '@/schema';
 import type { BattleConfig, BattleResult } from '@/ui/combat/useBattle';
 import { evaluateRun, unlockedBoatIds, type Achievement, type MetaState } from '@/core/meta';
 import { loadMeta, saveMeta } from '@/persistence/meta';
 import { clearRun, saveRun } from '@/persistence/saveRun';
 import {
+  addCannon,
   addCard,
   addGold,
   addRelic,
+  advanceAct,
+  cannonSlotsFree,
   applyRunEffects,
   clearNode,
   createRun,
+  devSetAct,
   DRAFT_PICKS,
   encounterForNode,
   enterNode,
-  goldReward,
   PRICES,
   removeCard,
   resolveDeck,
+  upgradePrice,
   rollCardChoices,
-  rollCardRewards,
   rollEvent,
   rollIsland,
+  rollReward,
   rollShop,
   rollSignatureRelics,
   spendGold,
   upgradeCard,
   type IslandOutcome,
   type NodeType,
+  type RewardBundle,
   type RunEvent,
   type RunState,
   type ShopItem,
@@ -50,8 +56,8 @@ type RunView =
   | { screen: 'relic'; choices: Relic[] }
   | { screen: 'map' }
   | { screen: 'combat'; config: BattleConfig; nodeType: NodeType; islandGold?: number }
-  | { screen: 'reward'; choices: Card[]; gold: number }
-  | { screen: 'port'; shop: ShopItem[] }
+  | { screen: 'reward'; bundle: RewardBundle }
+  | { screen: 'port'; shop: ShopItem[]; blackMarket: boolean }
   | { screen: 'event'; event: RunEvent }
   | { screen: 'island'; outcome: IslandOutcome }
   | { screen: 'won'; unlocked: Achievement[]; captain: CaptainId; battlesWon: number; gold: number }
@@ -120,7 +126,8 @@ export function useRun(resumeFrom?: RunState) {
     if (type === 'skirmish' || type === 'bounty' || type === 'reckoning') startCombat(type);
     else if (type === 'port') {
       setBought(new Set());
-      setView({ screen: 'port', shop: rollShop(r.rng, false) });
+      const blackMarket = !!r.map.nodes[nodeId]?.blackMarket;
+      setView({ screen: 'port', shop: rollShop(r.rng, blackMarket), blackMarket });
     } else if (type === 'event') setView({ screen: 'event', event: rollEvent(r.rng) });
     else if (type === 'island') resolveIsland();
     bump();
@@ -129,10 +136,19 @@ export function useRun(resumeFrom?: RunState) {
   function startCombat(type: NodeType, islandGold?: number) {
     const r = runRef.current;
     if (!r) return;
-    const enc = encounterForNode(r.rng, type);
+    const enc = encounterForNode(r.rng, type, r.act);
+    const aiProfile = resolveAiProfile(r.act, enc.tier, enc.aiLevel, r.difficulty);
+    const scale = difficultyStatScale(r.difficulty);
     const config: BattleConfig = {
-      player: { boat: r.boat, deck: resolveDeck(r), shipHP: r.shipHP, shipMaxHP: r.shipMaxHP, relics: r.relics.map((relic) => relic.id) },
-      enemy: { boat: enc.boat, deck: enc.deck, boss: enc.boss },
+      player: { boat: r.boat, deck: resolveDeck(r), shipHP: r.shipHP, shipMaxHP: r.shipMaxHP, relics: r.relics.map((relic) => relic.id), cannons: r.cannons.length },
+      enemy: {
+        boat: scaleEnemyBoat(enc.boat, scale),
+        deck: enc.deck.map((c) => scaleEnemyCard(c, scale)),
+        boss: enc.boss,
+        aiProfile,
+        noShip: enc.noShip,
+      },
+      act: r.act,
     };
     setBattleKey((k) => k + 1);
     setView({ screen: 'combat', config, nodeType: type, islandGold });
@@ -146,6 +162,8 @@ export function useRun(resumeFrom?: RunState) {
       won,
       captain: r.captain,
       battlesWon: r.battlesWon,
+      // Act bosses cleared: if you won you cleared the act you're in; if you died you cleared up to the previous.
+      actsCleared: won ? r.act : r.act - 1,
     });
     metaRef.current = meta;
     saveMeta(meta);
@@ -175,19 +193,50 @@ export function useRun(resumeFrom?: RunState) {
       setView({ screen: 'map' });
       checkpoint();
     } else if (view.nodeType === 'reckoning') {
-      endRun(true);
+      if (r.act < DESIGNED_ACTS) {
+        // Beat an act boss but more ocean lies ahead — patch up (25%) and sail to the next region.
+        advanceAct(r);
+        showReward(r, 'reckoning'); // boss reward: card + relic + gold
+      } else {
+        endRun(true); // beat the FINAL boss → the run is won
+      }
     } else {
-      const gold = goldReward(r.rng, view.nodeType);
-      addGold(r, gold);
-      setView({ screen: 'reward', choices: rollCardRewards(r.rng, r.captain), gold });
+      showReward(r, view.nodeType === 'bounty' ? 'bounty' : 'skirmish');
     }
     bump();
   }
 
-  function takeReward(card: Card | null) {
+  /** Roll the tier's reward bundle, bank the gold, and either show the pick screen or skip to the map. */
+  function showReward(r: RunState, tier: 'skirmish' | 'bounty' | 'reckoning') {
+    const bundle = rollReward(r.rng, r, tier);
+    addGold(r, bundle.gold);
+    if (bundle.cards.length === 0 && bundle.relics.length === 0 && bundle.upgrades.length === 0) {
+      setView({ screen: 'map' }); // gold-only → straight back to the chart
+      checkpoint();
+    } else {
+      setView({ screen: 'reward', bundle });
+    }
+  }
+
+  function takeRewardCard(card: Card | null) {
     const r = runRef.current;
-    if (!r) return;
-    if (card) addCard(r, card.id);
+    if (r && card) addCard(r, card.id);
+    bump();
+  }
+
+  function takeRewardRelic(relic: Relic | null) {
+    const r = runRef.current;
+    if (r && relic) addRelic(r, relic);
+    bump();
+  }
+
+  function takeRewardUpgrade(uid: string | null) {
+    const r = runRef.current;
+    if (r && uid) upgradeCard(r, uid);
+    bump();
+  }
+
+  function finishReward() {
     setView({ screen: 'map' });
     checkpoint();
     bump();
@@ -230,7 +279,7 @@ export function useRun(resumeFrom?: RunState) {
   function buyShopItem(item: ShopItem) {
     const r = runRef.current;
     if (!r || bought.has(item.id) || !spendGold(r, item.price)) return;
-    if (item.kind === 'card') addCard(r, item.card.id);
+    if (item.kind === 'card') addCard(r, item.card.id, item.level); // black-market cards arrive pre-upgraded
     else addRelic(r, item.relic);
     setBought((prev) => new Set(prev).add(item.id));
     bump();
@@ -246,6 +295,13 @@ export function useRun(resumeFrom?: RunState) {
     bump();
   }
 
+  function fitCannon() {
+    const r = runRef.current;
+    if (!r || cannonSlotsFree(r) <= 0 || !spendGold(r, PRICES.fitCannon)) return;
+    addCannon(r, STARTING_CANNON);
+    bump();
+  }
+
   function removeDeckCard(uid: string) {
     const r = runRef.current;
     if (!r || !spendGold(r, PRICES.removeCard)) return;
@@ -255,12 +311,24 @@ export function useRun(resumeFrom?: RunState) {
 
   function upgradeDeckCard(uid: string) {
     const r = runRef.current;
-    if (!r || !spendGold(r, PRICES.upgradeCard)) return;
+    if (!r) return;
+    const entry = r.deck.find((e) => e.uid === uid);
+    if (!entry || !spendGold(r, upgradePrice(entry.upgradeLevel))) return; // scaling cost by current level
     upgradeCard(r, uid);
     bump();
   }
 
   function leavePort() {
+    setView({ screen: 'map' });
+    checkpoint();
+    bump();
+  }
+
+  /** DEV ONLY: jump the current run to an act (for playtesting later bosses). */
+  function devJumpToAct(act: number) {
+    const r = runRef.current;
+    if (!r) return;
+    devSetAct(r, act);
     setView({ screen: 'map' });
     checkpoint();
     bump();
@@ -279,14 +347,19 @@ export function useRun(resumeFrom?: RunState) {
       pickRelic,
       chooseNode,
       onCombatComplete,
-      takeReward,
+      takeRewardCard,
+      takeRewardRelic,
+      takeRewardUpgrade,
+      finishReward,
       continueIsland,
       resolveEvent,
       buyShopItem,
       repairHull,
+      fitCannon,
       removeDeckCard,
       upgradeDeckCard,
       leavePort,
+      devJumpToAct,
     },
   };
 }

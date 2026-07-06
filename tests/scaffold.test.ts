@@ -30,9 +30,9 @@ describe('boats (source of truth for grid/HP/draw)', () => {
   it('every boat draws within the hand cap', () => {
     for (const b of BOATS) expect(b.drawPerTurn).toBeLessThanOrEqual(HAND_CAP);
   });
-  it('starting boat is a 2x1 grid that draws 5', () => {
+  it('starting boat is a 2x1 grid with a lean draw', () => {
     expect(STARTING_BOAT.grid).toEqual({ rows: 1, cols: 2 });
-    expect(STARTING_BOAT.drawPerTurn).toBe(5);
+    expect(STARTING_BOAT.drawPerTurn).toBe(3);
   });
 });
 

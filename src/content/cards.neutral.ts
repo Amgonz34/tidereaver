@@ -13,13 +13,8 @@ import type { Card } from '@/schema';
 
 export const NEUTRAL_CARDS: readonly Card[] = [
   {
-    id: 'neutral_deck_swab', name: 'Deck Swab', type: 'crewmate', class: 'neutral', cost: 1, attack: 1, health: 3,
+    id: 'neutral_deck_swab', name: 'Deck Swab', type: 'crewmate', class: 'neutral', cost: 2, attack: 1, health: 3,
     keywords: [], text: 'A reliable hand.', art: 'crew/deck_swab',
-    upgrades: [{ health: '+1' }, { attack: '+1' }],
-  },
-  {
-    id: 'neutral_cabin_boy', name: 'Cabin Boy', type: 'crewmate', class: 'neutral', cost: 1, attack: 2, health: 1,
-    keywords: ['to_arms'], text: 'To Arms. An eager hand — all cutlass, no caution.', art: 'crew/cabin_boy',
     upgrades: [{ health: '+1' }, { attack: '+1' }],
   },
   {
@@ -81,5 +76,59 @@ export const NEUTRAL_CARDS: readonly Card[] = [
     keywords: [], text: 'Repair 8 ship HP.', art: 'command/repair_kit',
     effects: [{ action: 'repair_ship', target: 'own_ship', value: 8 }], targeting: 'none',
     upgrades: [{ setText: 'Repair 12 ship HP.', addEffect: { trigger: null, effect: { action: 'repair_ship', target: 'own_ship', value: 4 } } }],
+  },
+
+  // --- Additional neutral pool (2026-06-28): more bodies + commands for deck variety ---
+  {
+    id: 'neutral_rigger', name: 'Rigger', type: 'crewmate', class: 'neutral', cost: 2, attack: 2, health: 3,
+    keywords: [], text: 'Battle cry: gain 1 Morale next turn.', art: 'crew/rigger',
+    triggers: { on_play: [{ action: 'gain_morale', target: 'self', value: 1, when: 'next_turn' }] },
+    upgrades: [{ health: '+1' }, { attack: '+1' }],
+  },
+  {
+    id: 'neutral_ironside', name: 'Ironside', type: 'crewmate', class: 'neutral', cost: 3, attack: 2, health: 5,
+    keywords: ['on_guard'], text: 'On Guard.', art: 'crew/ironside',
+    upgrades: [{ health: '+2' }, { attack: '+1' }],
+  },
+  {
+    id: 'neutral_brawler', name: 'Brawler', type: 'crewmate', class: 'neutral', cost: 4, attack: 5, health: 4,
+    keywords: ['to_arms'], text: 'To Arms. Swings the moment it hits the deck.', art: 'crew/brawler',
+    upgrades: [{ attack: '+1' }, { health: '+1' }],
+  },
+  {
+    id: 'neutral_surgeon', name: "Ship's Surgeon", type: 'crewmate', class: 'neutral', cost: 3, attack: 2, health: 4,
+    keywords: [], text: 'Action: heal a crewmate 3 (instead of attacking).', art: 'crew/surgeon',
+    activatedAction: { name: 'Mend', targeting: 'ally_any', effects: [{ action: 'heal', target: 'chosen', value: 3 }] },
+    upgrades: [{ health: '+1' }, { attack: '+1' }],
+  },
+  {
+    id: 'neutral_gun_captain', name: 'Gun Captain', type: 'crewmate', class: 'neutral', cost: 4, attack: 4, health: 4,
+    keywords: [], text: 'Battle cry: deal 1 damage to all enemy crew.', art: 'crew/gun_captain',
+    triggers: { on_play: [{ action: 'damage', target: 'enemy_all', value: 1 }] },
+    upgrades: [{ health: '+1' }, { setText: 'Battle cry: deal 2 damage to all enemy crew.', addEffect: { trigger: 'on_play', effect: { action: 'damage', target: 'enemy_all', value: 1 } } }],
+  },
+  {
+    id: 'neutral_volley_fire', name: 'Volley Fire', type: 'command', class: 'neutral', cost: 2,
+    keywords: [], text: 'Deal 2 damage to all enemy crew.', art: 'command/volley_fire',
+    effects: [{ action: 'damage', target: 'enemy_all', value: 2 }], targeting: 'none',
+    upgrades: [{ setText: 'Deal 3 damage to all enemy crew.', addEffect: { trigger: null, effect: { action: 'damage', target: 'enemy_all', value: 1 } } }],
+  },
+  {
+    id: 'neutral_rouse', name: 'Rouse the Crew', type: 'command', class: 'neutral', cost: 2,
+    keywords: [], text: 'Your crew gain +1/+1.', art: 'command/rouse',
+    effects: [{ action: 'buff', target: 'ally_all', attack: 1, health: 1 }], targeting: 'none',
+    upgrades: [{ setText: 'Your crew gain +1/+2.', addEffect: { trigger: null, effect: { action: 'buff', target: 'ally_all', attack: 0, health: 1 } } }],
+  },
+  {
+    id: 'neutral_make_ready', name: 'Make Ready', type: 'command', class: 'neutral', cost: 1,
+    keywords: [], text: 'Draw 2 cards next turn.', art: 'command/make_ready',
+    effects: [{ action: 'draw', target: 'self', value: 2, when: 'next_turn' }], targeting: 'none',
+    upgrades: [{ setText: 'Draw 3 cards next turn.', addEffect: { trigger: null, effect: { action: 'draw', target: 'self', value: 1, when: 'next_turn' } } }],
+  },
+  {
+    id: 'neutral_grog_ration', name: 'Grog Ration', type: 'command', class: 'neutral', cost: 1,
+    keywords: [], text: 'Gain 2 Morale next turn.', art: 'command/grog_ration',
+    effects: [{ action: 'gain_morale', target: 'self', value: 2, when: 'next_turn' }], targeting: 'none',
+    upgrades: [{ setText: 'Gain 3 Morale next turn.', addEffect: { trigger: null, effect: { action: 'gain_morale', target: 'self', value: 1, when: 'next_turn' } } }],
   },
 ];

@@ -24,10 +24,12 @@ export const DEFAULT_META: MetaState = { version: META_VERSION, achievements: []
 
 /** A summary of a finished run, used to evaluate which achievements were earned. */
 export interface RunSummary {
-  /** Beat the Act 1 boss (Reckoning). */
+  /** Beat the FINAL act's boss (cleared the whole run). */
   won: boolean;
   captain: CaptainId;
   battlesWon: number;
+  /** How many act bosses were defeated this run (Thorn = 1, Kraken = 2, the Wraith = 3). */
+  actsCleared: number;
 }
 
 export interface Achievement {
@@ -45,16 +47,22 @@ export const ACHIEVEMENTS: Achievement[] = [
   {
     id: 'trade_lanes',
     name: 'The Trade Lanes',
-    description: 'Defeat Sea Admiral Augustus Thorn.',
+    description: 'Defeat Sea Admiral Augustus Thorn (clear Act 1).',
     unlocks: { boatId: 'brigantine' },
-    isEarned: (s) => s.won,
+    isEarned: (s) => s.actsCleared >= 1,
   },
   {
-    id: 'unsinkable',
-    name: 'Unsinkable',
-    description: 'Win 6 battles in a single run.',
+    id: 'the_deep',
+    name: 'Into the Deep',
+    description: 'Slay the Kraken (clear Act 2).',
     unlocks: { boatId: 'galleon' },
-    isEarned: (s) => s.battlesWon >= 6,
+    isEarned: (s) => s.actsCleared >= 2,
+  },
+  {
+    id: 'ghost_tide',
+    name: 'The Ghost Tide',
+    description: 'Banish the Wraith Captain (clear Act 3 — the true ending).',
+    isEarned: (s) => s.actsCleared >= 3,
   },
 ];
 

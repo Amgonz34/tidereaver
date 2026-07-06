@@ -3,11 +3,12 @@
  * Whether a defender retaliates is orchestrated in battle.ts `attack()` (a second application back
  * onto the attacker), gated by RULES.combatRetaliation — these helpers stay direction-agnostic.
  */
-import { emit, opponentSide, type BattleState, type CrewUnit, type SideState } from './state';
-import { removeUnit } from './board';
+import { emit, hullTargetable, opponentSide, type BattleState, type CrewUnit, type SideState } from './state';
+import { livingUnits, removeUnit } from './board';
 import { sendToDepths } from './piles';
 import { fireTriggers } from './triggers';
 import { onUnitDeathRelics, recordKill, reduceShipDamage } from './relicHooks';
+import { krakenOnBodyDamaged } from './boss';
 
 /**
  * Apply `amount` damage to a crew unit. On Guard negates the whole instance (and is consumed).
@@ -57,11 +58,20 @@ export function killUnit(state: BattleState, side: SideState, unit: CrewUnit): v
   // On-death triggers (Resurface etc.) fire now — the card is already in the Depths, so a
   // self-targeting return_from_depths can pull it back to the discard pile.
   fireTriggers(state, unit, 'on_death');
+
+  // §13 no-ship formations (monster groups / solo beasts) have no hull: clearing the last creature
+  // IS the kill. Check AFTER on-death triggers so a Resurface that re-fields the unit can save it.
+  if (side.noShip && state.phase === 'active' && livingUnits(side).length === 0) {
+    state.phase = 'ended';
+    state.winner = opponentSide(side.side);
+    emit(state, { type: 'battle_end', winner: state.winner });
+  }
 }
 
 /** Apply `amount` damage to a side's ship. Reaching 0 ends the battle (permadeath at run level). */
 export function dealDamageToShip(state: BattleState, side: SideState, amount: number): void {
-  if (amount <= 0) return;
+  if (amount <= 0 || side.noShip) return; // no-ship formations have no hull to chip (spillover is wasted)
+  if (!hullTargetable(side)) return; // Wraith intangible: spillover/effects can't reach the ghost hull
   const dealt = reduceShipDamage(state, side, amount); // Lucky Anchor softens the first hull hit
   if (dealt <= 0) return;
   side.shipHP -= dealt;
@@ -76,4 +86,6 @@ export function dealDamageToShip(state: BattleState, side: SideState, amount: nu
     state.winner = opponentSide(side.side);
     emit(state, { type: 'battle_end', winner: state.winner });
   }
+  // Kraken wrath: re-summon a full tentacle wall when the body crosses 50%/25% (skipped if it just died).
+  if (state.phase === 'active') krakenOnBodyDamaged(state, side);
 }

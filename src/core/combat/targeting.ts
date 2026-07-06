@@ -7,7 +7,7 @@
  * - Crew are the wall: the ship can't be hit while any crew protect the targetable row.
  * - Exception: Dead Shot ignores all of the above (any crew, or the ship, directly).
  */
-import type { CrewUnit, SideState } from './state';
+import { hullTargetable, type CrewUnit, type SideState } from './state';
 import { frontMostOccupiedRow, livingUnits, unitsInRow } from './board';
 
 export interface TargetingOpts {
@@ -23,6 +23,8 @@ export function targetableUnits(defender: SideState, opts: TargetingOpts = {}): 
 
 /** Whether the defending ship may be hit. */
 export function canTargetShip(defender: SideState, opts: TargetingOpts = {}): boolean {
+  if (defender.noShip) return false; // §13 monster groups / solo beasts have no hull — only the creatures
+  if (!hullTargetable(defender)) return false; // Wraith intangible phase: the ghost hull can't be touched
   if (opts.deadShot) return true;
   return livingUnits(defender).length === 0;
 }

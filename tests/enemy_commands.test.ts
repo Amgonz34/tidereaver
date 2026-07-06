@@ -42,12 +42,16 @@ describe('enemy commands', () => {
     expect(s.player.shipHP).toBe(before - 3); // burned the hull directly, no crew needed
   });
 
+  it('opens with a starting vanguard (regular enemy fields one crew at battle start)', () => {
+    const s = toEnemyTurn([], [E_CREW, E_CREW, E_BUFF]); // two crew available, no boss
+    expect(Object.keys(s.enemy.units).length).toBe(1); // exactly one pre-deployed; room to reinforce
+  });
+
   it('plays a buff command on its own deployed crew', () => {
     const s = toEnemyTurn([], [E_CREW, E_BUFF]);
-    enemyStep(s); // deploy the grunt (cheapest crew first)
-    const grunt = Object.values(s.enemy.units)[0]!;
+    const grunt = Object.values(s.enemy.units)[0]!; // the grunt opens pre-deployed (starting vanguard)
     expect(grunt.attack).toBe(2);
-    enemyStep(s); // now buff it
+    enemyStep(s); // play the buff on it
     expect(Object.values(s.enemy.units)[0]!.attack).toBe(3); // +1/+1 applied
   });
 });

@@ -3,30 +3,37 @@
  * tunable constants + boats + captains and renders them. No game logic lives here — the engine
  * (pure `src/core`) is built next, and this screen will be replaced by real screens in `ui/`.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BOATS, CAPTAINS } from '@/content';
 import { HAND_CAP, MORALE_CAP, MORALE_START, RULES, DEV_UNLOCK_ALL } from '@/config/constants';
 import type { RunState } from '@/core/run';
 import { clearRun, hasRunSave, loadRun } from '@/persistence/saveRun';
 import { loadMeta } from '@/persistence/meta';
+import { initAudioOnGesture } from '@/audio';
+import { AudioControls } from './AudioControls';
 import { RunApp } from './run/RunApp';
 
 export function App() {
   const [screen, setScreen] = useState<'title' | 'run'>('title');
   const [resumeFrom, setResumeFrom] = useState<RunState | null>(null);
 
+  useEffect(() => initAudioOnGesture(), []); // unlock + start music on the first user gesture
+
   if (screen === 'run') {
     // onExit fires only from the won/lost end screens — the run is over, so guarantee no stale save
     // lingers (defence-in-depth on top of endRun's clearRun; no finished run should be resumable).
     return (
-      <RunApp
-        resumeFrom={resumeFrom ?? undefined}
-        onExit={() => {
-          clearRun();
-          setResumeFrom(null);
-          setScreen('title');
-        }}
-      />
+      <>
+        <AudioControls />
+        <RunApp
+          resumeFrom={resumeFrom ?? undefined}
+          onExit={() => {
+            clearRun();
+            setResumeFrom(null);
+            setScreen('title');
+          }}
+        />
+      </>
     );
   }
 
@@ -35,6 +42,7 @@ export function App() {
 
   return (
     <main className="title">
+      <AudioControls />
       <header className="title__hero">
         <h1 className="title__name">Tidereaver</h1>
         <p className="title__tag">A fantasy-pirate roguelite deck-builder</p>

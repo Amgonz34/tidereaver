@@ -3,7 +3,7 @@ import { moraleForTurn } from '@/core/combat';
 import { MORALE_CAP, MORALE_START } from '@/config/constants';
 
 describe('moraleForTurn', () => {
-  it('starts at MORALE_START on the first turn', () => {
+  it('starts at MORALE_START on the first turn (the player-only opening floor lives in beginTurn)', () => {
     expect(moraleForTurn(1)).toBe(MORALE_START);
   });
 

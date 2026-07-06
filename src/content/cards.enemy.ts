@@ -25,30 +25,32 @@ function keywordText(keywords: Card['keywords']): string {
 
 export const ENEMY_CARDS: readonly Card[] = [
   // --- Merchant ships (Dinghy fodder) ---
-  crew('enemy_deckhand', 'Merchant Deckhand', 1, 1, 2),
-  crew('enemy_stevedore', 'Stevedore', 2, 2, 3),
+  crew('enemy_deckhand', 'Merchant Deckhand', 1, 2, 2),
+  crew('enemy_stevedore', 'Stevedore', 2, 3, 3),
   crew('enemy_dock_brute', 'Dock Brute', 2, 3, 3),
-  crew('enemy_corsair', 'Sea Corsair', 2, 2, 2),
+  crew('enemy_corsair', 'Sea Corsair', 2, 3, 2),
 
   // --- Sea life (solo monster / monster group) ---
   crew('enemy_gull', 'Screeching Gull', 1, 2, 1, ['to_arms']),
   crew('enemy_shark', 'Reef Shark', 3, 4, 2, ['to_arms']),
-  crew('enemy_crab', 'Armoured Crab', 2, 1, 5, ['on_guard']),
+  crew('enemy_crab', 'Armoured Crab', 2, 2, 6, ['on_guard']),
   {
-    id: 'enemy_jelly', name: 'Stinging Jelly', type: 'crewmate', class: 'enemy', cost: 2, attack: 1, health: 3,
+    id: 'enemy_jelly', name: 'Stinging Jelly', type: 'crewmate', class: 'enemy', cost: 2, attack: 2, health: 4,
     keywords: ['to_arms'], text: 'To Arms. On attack: Poison the target (1).', art: 'crew/enemy_jelly',
     triggers: { on_attack: [{ action: 'apply_status', target: 'chosen', status: 'poison', value: 1 }] },
   },
+  // Solo monster (§13 solo_simple): a single big beast that IS the encounter (no ship behind it).
+  crew('enemy_megalodon', 'Lurking Megalodon', 4, 4, 10, ['to_arms']),
   {
-    id: 'enemy_eel', name: 'Brine Eel', type: 'crewmate', class: 'enemy', cost: 3, attack: 3, health: 2,
+    id: 'enemy_eel', name: 'Brine Eel', type: 'crewmate', class: 'enemy', cost: 3, attack: 3, health: 3,
     keywords: [], text: 'On attack: Curse the target (-1 attack, 2 turns).', art: 'crew/enemy_eel',
     triggers: { on_attack: [{ action: 'apply_status', target: 'chosen', status: 'curse', value: 1, duration: 2 }] },
   },
 
   // --- Navy ships (medium/large ship crew) ---
-  crew('enemy_marine', 'Navy Marine', 3, 3, 3),
-  crew('enemy_lookout', 'Navy Lookout', 2, 1, 4, ['on_guard']),
-  crew('enemy_first_mate', 'Navy First Mate', 3, 3, 4),
+  crew('enemy_marine', 'Navy Marine', 3, 4, 3),
+  crew('enemy_lookout', 'Navy Lookout', 2, 2, 4, ['on_guard']),
+  crew('enemy_first_mate', 'Navy First Mate', 3, 4, 4),
   crew('enemy_gunner', 'Navy Gunner', 4, 4, 3),
 
   // --- Thorn's flagship crew (Burke-style: a disciplined On Guard wall that bites back via
@@ -75,5 +77,90 @@ export const ENEMY_CARDS: readonly Card[] = [
     id: 'enemy_war_drums', name: 'War Drums', type: 'command', class: 'enemy', cost: 2,
     keywords: [], text: 'The enemy crew gain +1/+1.', art: 'command/enemy_war_drums',
     effects: [{ action: 'buff', target: 'ally_all', attack: 1, health: 1 }], targeting: 'none',
+  },
+  // Low-tier "command-like" threats so skirmishes/bounties bite back (the AI plays them).
+  {
+    id: 'enemy_pot_shot', name: 'Pot Shot', type: 'command', class: 'enemy', cost: 2,
+    keywords: ['dead_shot'], text: 'Deal 2 damage to any target.', art: 'command/enemy_pot_shot',
+    effects: [{ action: 'damage', target: 'chosen', value: 2 }], targeting: 'enemy_any',
+  },
+  {
+    id: 'enemy_swarm_sting', name: 'Swarm Sting', type: 'command', class: 'enemy', cost: 2,
+    keywords: [], text: 'Poison every player crew (1).', art: 'command/enemy_swarm_sting',
+    effects: [{ action: 'apply_status', target: 'enemy_all', status: 'poison', value: 1 }], targeting: 'none',
+  },
+
+  // ===========================================================================
+  // ACT 2 — "The Deep": abyssal monsters. No human crew; bigger, nastier beasts.
+  // ===========================================================================
+  crew('enemy_lantern_angler', 'Lantern Angler', 2, 3, 3, ['to_arms']),
+  crew('enemy_hammerhead', 'Hammerhead Shark', 3, 5, 3, ['to_arms']),
+  crew('enemy_deep_crab', 'Abyssal Crab', 3, 3, 8, ['on_guard']),
+  crew('enemy_gulper', 'Gulper Eel', 4, 5, 5),
+  {
+    id: 'enemy_manowar', name: 'Man-o-War Jelly', type: 'crewmate', class: 'enemy', cost: 3, attack: 2, health: 5,
+    keywords: ['to_arms'], text: 'To Arms. On attack: Poison the target (1).', art: 'crew/enemy_manowar',
+    triggers: { on_attack: [{ action: 'apply_status', target: 'chosen', status: 'poison', value: 1 }] },
+  },
+  {
+    id: 'enemy_brine_serpent', name: 'Brine Serpent', type: 'crewmate', class: 'enemy', cost: 4, attack: 3, health: 5,
+    keywords: [], text: 'On attack: Curse the target (-2 attack, 2 turns).', art: 'crew/enemy_brine_serpent',
+    triggers: { on_attack: [{ action: 'apply_status', target: 'chosen', status: 'curse', value: 2, duration: 2 }] },
+  },
+  {
+    id: 'enemy_drowned_thrall', name: 'Drowned Thrall', type: 'crewmate', class: 'enemy', cost: 3, attack: 3, health: 4,
+    keywords: ['resurface'], text: 'Resurface: claw back from the Depths.', art: 'crew/enemy_drowned_thrall',
+    triggers: { on_death: [{ action: 'return_from_depths', target: 'self' }] },
+  },
+
+  // --- The Kraken's parts (boss-exclusive). Tentacles are its "crew"; the AI regrows them. ---
+  crew('enemy_kraken_tentacle', 'Kraken Tentacle', 3, 3, 6, ['on_guard']),
+  crew('enemy_kraken_maw', 'Gnashing Maw', 4, 4, 5),
+  {
+    id: 'enemy_ink_cloud', name: 'Ink Cloud', type: 'command', class: 'enemy', cost: 3,
+    keywords: [], text: 'Poison every player crew (1).', art: 'command/enemy_ink_cloud',
+    effects: [{ action: 'apply_status', target: 'enemy_all', status: 'poison', value: 1 }], targeting: 'none',
+  },
+  {
+    id: 'enemy_riptide', name: 'Riptide', type: 'command', class: 'enemy', cost: 3,
+    keywords: [], text: 'Deal 2 damage to all player crew.', art: 'command/enemy_riptide',
+    effects: [{ action: 'damage', target: 'enemy_all', value: 2 }], targeting: 'none',
+  },
+  {
+    id: 'enemy_tentacle_slam', name: 'Tentacle Slam', type: 'command', class: 'enemy', cost: 4,
+    keywords: ['dead_shot'], text: 'Deal 3 damage to any target.', art: 'command/enemy_tentacle_slam',
+    effects: [{ action: 'damage', target: 'chosen', value: 3 }], targeting: 'enemy_any',
+  },
+
+  // ===========================================================================
+  // ACT 3 — "The Ghost Tide": a spectral sea of the damned. Beefier than the Deep; the Wraith's hull
+  // PHASES intangible/solid (boss.ts), so its crew are the real obstacle most turns.
+  // ===========================================================================
+  crew('enemy_phantom_corsair', 'Phantom Corsair', 2, 4, 3, ['to_arms']),
+  crew('enemy_drowned_reaver', 'Drowned Reaver', 3, 5, 4),
+  crew('enemy_wraith_sentinel', 'Wraith Sentinel', 3, 3, 6, ['on_guard']),
+  crew('enemy_spectral_gunner', 'Spectral Gunner', 4, 5, 5),
+  crew('enemy_bone_brute', 'Bone Brute', 4, 4, 7),
+  {
+    id: 'enemy_revenant_pirate', name: 'Revenant Pirate', type: 'crewmate', class: 'enemy', cost: 3, attack: 4, health: 4,
+    keywords: ['resurface'], text: 'Resurface: claw back from the Depths.', art: 'crew/enemy_revenant_pirate',
+    triggers: { on_death: [{ action: 'return_from_depths', target: 'self' }] },
+  },
+  // The Flying Dutchman's damned crew (boss-exclusive wall) + the Wraith's Captain Commands.
+  crew('enemy_damned_crew', 'Damned Crew', 3, 4, 5, ['on_guard']),
+  {
+    id: 'enemy_ghostly_volley', name: 'Ghostly Volley', type: 'command', class: 'enemy', cost: 3,
+    keywords: ['dead_shot'], text: 'Deal 3 damage to any target.', art: 'command/enemy_ghostly_volley',
+    effects: [{ action: 'damage', target: 'chosen', value: 3 }], targeting: 'enemy_any',
+  },
+  {
+    id: 'enemy_dead_mans_wail', name: "Dead Man's Wail", type: 'command', class: 'enemy', cost: 3,
+    keywords: [], text: 'Curse every player crew (-1 attack, 2 turns).', art: 'command/enemy_dead_mans_wail',
+    effects: [{ action: 'apply_status', target: 'enemy_all', status: 'curse', value: 1, duration: 2 }], targeting: 'none',
+  },
+  {
+    id: 'enemy_spectral_barrage', name: 'Spectral Barrage', type: 'command', class: 'enemy', cost: 4,
+    keywords: [], text: 'Deal 3 damage to all player crew.', art: 'command/enemy_spectral_barrage',
+    effects: [{ action: 'damage', target: 'enemy_all', value: 3 }], targeting: 'none',
   },
 ];

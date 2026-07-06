@@ -3,11 +3,11 @@ import { attack, endTurn, legalAttackTargets, playCrew, playableCrew, startBattl
 import { boat, crew, deploy, handCardId, makeBattle } from './helpers';
 
 describe('battle — turn structure', () => {
-  it('the player takes the first turn, with Morale 1 and a fresh hand', () => {
+  it('the player takes the first turn, with the opening Morale floor and a fresh hand', () => {
     const state = makeBattle({ playerDeck: [crew('a', 1, 1)] });
     startBattle(state);
     expect(state.active).toBe('player');
-    expect(state.player.morale).toBe(1);
+    expect(state.player.morale).toBe(2); // turn-1 opening floor (MORALE_OPENING)
     expect(state.player.hand).toHaveLength(1);
     expect(state.log[0]?.type).toBe('battle_start');
   });
@@ -21,11 +21,11 @@ describe('battle — turn structure', () => {
     expect(state.player.hand).toHaveLength(0);
     expect(state.player.discard).toHaveLength(3);
     expect(state.active).toBe('enemy');
-    expect(state.enemy.morale).toBe(1);
+    expect(state.enemy.morale).toBe(1); // enemy keeps the plain curve (floor is player-only)
 
     endTurn(state, 'enemy');
     expect(state.active).toBe('player');
-    expect(state.player.morale).toBe(2); // turn 2 → Morale grew
+    expect(state.player.morale).toBe(2); // turn 2 → curve (unchanged by the floor)
   });
 });
 
@@ -35,7 +35,7 @@ describe('battle — playing crew & attacking', () => {
     startBattle(state);
     const unitId = playCrew(state, 'player', handCardId(state.player, 'slow'), { row: 0, col: 0 });
 
-    expect(state.player.morale).toBe(0);
+    expect(state.player.morale).toBe(1); // opened with 2, paid 1
     expect(legalAttackTargets(state, 'player', unitId)).toHaveLength(0); // can't act the turn it lands
     expect(() => attack(state, 'player', unitId, { kind: 'ship' })).toThrow();
   });

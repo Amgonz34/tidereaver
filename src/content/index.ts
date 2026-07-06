@@ -9,6 +9,7 @@ import { BLACKBEARD_CARDS } from './cards.blackbeard';
 import { BURKE_CARDS } from './cards.burke';
 import { DAVY_JONES_CARDS } from './cards.davy_jones';
 import { NEUTRAL_CARDS } from './cards.neutral';
+import { BLACK_MARKET_CARDS } from './cards.blackmarket';
 import { ENEMY_CARDS } from './cards.enemy';
 
 export { BOATS, STARTING_BOAT, UNLOCK_BOAT, boatById } from './boats';
@@ -17,9 +18,11 @@ export { BLACKBEARD_CARDS } from './cards.blackbeard';
 export { BURKE_CARDS } from './cards.burke';
 export { DAVY_JONES_CARDS } from './cards.davy_jones';
 export { NEUTRAL_CARDS } from './cards.neutral';
+export { BLACK_MARKET_CARDS } from './cards.blackmarket';
 export { ENEMY_CARDS } from './cards.enemy';
 export { RELICS, SIGNATURE_RELICS, NEUTRAL_RELICS, relicById } from './relics';
-export { ENEMIES, ACT1_ENCOUNTERS } from './enemies';
+export { CANNONS, STARTING_CANNON, cannonById } from './cannons';
+export { ENEMIES, ACT1_ENCOUNTERS, ACT2_ENCOUNTERS, ACT3_ENCOUNTERS } from './enemies';
 export { SCRIPTS, type ScriptHandler } from './scripts';
 export { ACT1 } from './act1';
 
@@ -46,8 +49,13 @@ export function classCards(captain: CaptainId): readonly Card[] {
 /** The neutral pool (minority of the draft, majority of rewards). */
 export { NEUTRAL_CARDS as NEUTRAL_POOL } from './cards.neutral';
 
-/** id → card lookup across all player-playable pools (for deck resolution, rewards, shop, events). */
-const CARD_BY_ID: Record<string, Card> = Object.fromEntries(PLAYER_CARDS.map((c) => [c.id, c]));
+/**
+ * Every card a player can have IN THEIR DECK = the draftable/rewardable pool PLUS Black Market
+ * exclusives (which only enter the deck via a purchase, never the draft/standard shop). This is the
+ * `cardById` lookup so a bought Black Market card resolves in the deck.
+ */
+const DECKABLE_CARDS: readonly Card[] = [...PLAYER_CARDS, ...BLACK_MARKET_CARDS];
+const CARD_BY_ID: Record<string, Card> = Object.fromEntries(DECKABLE_CARDS.map((c) => [c.id, c]));
 
 export function cardById(id: string): Card {
   const card = CARD_BY_ID[id];
@@ -55,8 +63,14 @@ export function cardById(id: string): Card {
   return card;
 }
 
-/** Every card across all pools (incl. enemy), for validation/lookup. */
-export const ALL_CARDS = [...PLAYER_CARDS, ...ENEMY_CARDS];
+/** Every card across all pools (incl. Black Market + enemy), for validation/lookup. */
+export const ALL_CARDS = [...DECKABLE_CARDS, ...ENEMY_CARDS];
+
+/** id → card across ALL pools incl. enemy (for engine summon/add_card — e.g. the Kraken's tentacles). */
+const ANY_CARD_BY_ID: Record<string, Card> = Object.fromEntries(ALL_CARDS.map((c) => [c.id, c]));
+export function cardByIdAny(id: string): Card | undefined {
+  return ANY_CARD_BY_ID[id];
+}
 
 /** Validate the assembled content. Returns issues; callers decide how to treat warn vs error. */
 export function validateAllContent(): ValidationIssue[] {

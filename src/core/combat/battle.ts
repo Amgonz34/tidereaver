@@ -11,7 +11,7 @@
  * statuses (status.ts) handle everything data-driven: command/ability effects and the keywords
  * Poison / Stun / Curse / Resurface / Plunder / Rally.
  */
-import { HAND_CAP, RULES } from '@/config/constants';
+import { HAND_CAP, MORALE_OPENING, RULES } from '@/config/constants';
 import type { Side, UnitId } from './events';
 import {
   emit,
@@ -25,7 +25,7 @@ import { applyPinnedDraw, drawCards, discardHand } from './piles';
 import { moraleForTurn } from './morale';
 import { processStartOfTurnStatuses } from './status';
 import { canTargetShip, targetableUnits } from './targeting';
-import { attackPower, canAttack, hasDeadShot } from './keywords';
+import { attackPower, canAttack, hasDeadShot, hasKeyword } from './keywords';
 import { dealDamageToShip, dealDamageToUnit } from './damage';
 import { applyEffects, legalChoices, type EffectTarget } from './effects';
 import { fireTriggers } from './triggers';
@@ -39,7 +39,7 @@ import {
   sideHasDeadShot,
   turnStartMoraleBonus,
 } from './relicHooks';
-import { applyBossTurnStart, deployBossStartingBoard } from './boss';
+import { applyBossTurnStart, deployEnemyStartingBoard } from './boss';
 
 /** What an attack can be aimed at. */
 export type AttackTarget = { kind: 'ship' } | { kind: 'unit'; unitId: UnitId };
@@ -56,8 +56,12 @@ function beginTurn(state: BattleState): void {
   side.turnsTaken += 1;
 
   resetTurnRelicCounters(side); // clear per-turn kill count + any expired Boarding Plank
+  side.commandsThisTurn = 0; // refresh the cannon budget for captain commands
 
   side.moraleMax = moraleForTurn(side.turnsTaken);
+  // Player-only opening floor: the human opens with a sturdier board (a 2-drop / two bodies) so the
+  // enemy's starting vanguard can't instantly kill a lone 1-drop. The enemy keeps the plain curve.
+  if (side.side === 'player' && side.turnsTaken === 1) side.moraleMax = Math.max(side.moraleMax, MORALE_OPENING);
   // bonus Morale from effects (pending) + passive relics (Spare Rations / Captain's Hat), on top of refill
   side.morale = side.moraleMax + side.pendingMorale + turnStartMoraleBonus(side);
   side.pendingMorale = 0;
@@ -86,7 +90,7 @@ export function startBattle(state: BattleState): void {
   if (state.phase !== 'setup') throw new Error(`startBattle: expected setup phase, got ${state.phase}`);
   state.phase = 'active';
   emit(state, { type: 'battle_start' });
-  deployBossStartingBoard(state, state.enemy); // bosses (Thorn) open with a full crew wall
+  deployEnemyStartingBoard(state, state.enemy); // every enemy opens with crew (bosses full, others partial)
   beginTurn(state);
 }
 
@@ -149,7 +153,10 @@ export function playCommand(
 
   const card = inst.card;
   if (card.cost > s.morale) throw new Error('playCommand: not enough Morale');
+  // Cannons gate how many commands fire per turn (in addition to Morale). undefined = unlimited.
+  if (s.cannons !== undefined && s.commandsThisTurn >= s.cannons) throw new Error('playCommand: no cannon free this turn');
 
+  s.commandsThisTurn += 1;
   s.morale -= card.cost;
   emit(state, { type: 'morale_changed', side: s.side, morale: s.morale });
   s.hand.splice(idx, 1);
@@ -238,6 +245,27 @@ export function activateUnit(
   unit.hasActed = true;
 }
 
+/** Whether an On Guard crew may spend its action to flip its shield right now. */
+export function canToggleGuard(state: BattleState, side: Side, unitId: UnitId): boolean {
+  const unit = sideOf(state, side).units[unitId];
+  if (!unit) return false;
+  return hasKeyword(unit, 'on_guard') && !unit.hasActed && !unit.skipTurn;
+}
+
+/** An On Guard crew spends its action to RAISE or LOWER its shield (drop it to attack next turn, or re-raise). */
+export function toggleGuard(state: BattleState, side: Side, unitId: UnitId): void {
+  assertActive(state, side);
+  const unit = sideOf(state, side).units[unitId];
+  if (!unit) throw new Error('toggleGuard: no such unit');
+  if (!hasKeyword(unit, 'on_guard')) throw new Error('toggleGuard: unit is not On Guard');
+  if (unit.hasActed) throw new Error('toggleGuard: already acted this turn');
+  if (unit.skipTurn) throw new Error('toggleGuard: stunned');
+  unit.onGuard = !unit.onGuard;
+  unit.guardDown = !unit.onGuard; // a manual lower suppresses passive re-raises (Iron Discipline); a raise clears it
+  unit.hasActed = true; // flipping the shield costs the unit's turn
+  emit(state, { type: 'guard_toggled', unitId, on: unit.onGuard });
+}
+
 function toEventTarget(target: AttackTarget, defenderSide: Side) {
   return target.kind === 'ship'
     ? ({ kind: 'ship', side: defenderSide } as const)
@@ -268,9 +296,10 @@ export function playableCrew(state: BattleState, side: Side): CardInstance[] {
   return s.hand.filter((ci) => ci.card.type === 'crewmate' && ci.card.cost <= s.morale);
 }
 
-/** Command cards in hand the side can afford right now. */
+/** Command cards in hand the side can afford right now (Morale + a free cannon). */
 export function playableCommands(state: BattleState, side: Side): CardInstance[] {
   const s = sideOf(state, side);
+  if (s.cannons !== undefined && s.commandsThisTurn >= s.cannons) return []; // out of cannons this turn
   return s.hand.filter((ci) => ci.card.type === 'command' && ci.card.cost <= s.morale);
 }
 

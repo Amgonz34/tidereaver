@@ -59,14 +59,18 @@ function crewValue(card: Card): number {
 /** Does a 'none'-targeted command actually do something useful right now? */
 function commandIsUseful(s: BattleState, card: CommandCard): boolean {
   const haveCrew = livingUnits(s.player).length > 0;
+  const enemyHasCrew = livingUnits(s.enemy).length > 0;
   let buffsAllies = false;
   let repairs = false;
+  let aoeEnemy = false;
   for (const e of card.effects) {
     if (e.action === 'repair_ship') repairs = true;
     if ((e.action === 'buff' || e.action === 'grant_keyword') && String(e.target).startsWith('ally')) buffsAllies = true;
+    if ((e.action === 'damage' || e.action === 'apply_status') && (e.target === 'enemy_all' || e.target === 'enemy_front_all')) aoeEnemy = true;
   }
   if (repairs && s.player.shipHP >= s.player.shipMaxHP - 4) return false; // don't waste an overheal
   if (buffsAllies && !haveCrew) return false; // nothing to buff yet
+  if (aoeEnemy && !enemyHasCrew) return false; // an enemy-AOE with no enemy crew to hit
   return true;
 }
 
@@ -84,8 +88,33 @@ function pickCommandTarget(targets: EffectTarget[]): EffectTarget | undefined {
   return units[0]; // only guarded crew available — pop a guard
 }
 
+/**
+ * Play priority for a command this turn. Default to spending the most Morale first, but float an AOE
+ * damage command to the top when it would hit several enemies (its value scales with the crowd) — a
+ * competent pilot clears a wide board with the board-clear before chipping with single-target removal.
+ */
+function commandPlayValue(s: BattleState, card: CommandCard): number {
+  let score = card.cost;
+  for (const e of card.effects) {
+    if (e.action !== 'damage') continue;
+    const dmg = e.value ?? 0;
+    const isAoe = e.target === 'enemy_all' || e.target === 'enemy_front_all';
+    if (isAoe) {
+      // Value a board-clear by the KILLS it secures, not raw hits — so a weak AOE that only tickles
+      // a beefy board stays low priority (don't burn it before single-target removal lands a kill).
+      const kills = livingUnits(s.enemy).filter((u) => u.health <= dmg).length;
+      score += dmg * Math.max(1, kills);
+    } else {
+      score += dmg;
+    }
+  }
+  return score;
+}
+
 function tryPlayCommand(s: BattleState): boolean {
-  const cmds = [...playableCommands(s, 'player')].sort((a, b) => b.card.cost - a.card.cost);
+  const cmds = [...playableCommands(s, 'player')].sort(
+    (a, b) => commandPlayValue(s, b.card as CommandCard) - commandPlayValue(s, a.card as CommandCard),
+  );
   for (const inst of cmds) {
     const card = inst.card as CommandCard;
     if (card.targeting === 'none') {

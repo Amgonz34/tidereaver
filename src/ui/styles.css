@@ -22,6 +22,28 @@
   --radius: 0;
   --font-ui: 'Pixelify Sans', ui-monospace, monospace;
   --font-display: 'Press Start 2P', var(--font-ui);
+  /* Numbers get a clean, high-legibility face — the pixel UI font muddied digits at small sizes. */
+  --font-num: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace;
+}
+
+/* Stats, costs, HP and other figures: readable face, anti-aliased (the page disables smoothing
+   globally for crisp pixels, but that's exactly what made small numbers hard to read), tabular so
+   columns of digits line up and don't jitter as values change. */
+.stat,
+.shipp__hp,
+.hcard__cost,
+.rstat,
+.rcard__cost,
+.rcard__lvl,
+.hud__hp,
+.hud__gold,
+.hud__deck {
+  font-family: var(--font-num);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-smooth: always;
 }
 
 * {

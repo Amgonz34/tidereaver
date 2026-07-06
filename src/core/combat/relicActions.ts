@@ -119,6 +119,7 @@ export function activateRelic(state: BattleState, side: Side, id: string): boole
     case 'drumbeat_of_war': {
       for (const u of livingUnits(s)) {
         if (!u.keywords.includes('on_guard')) u.keywords.push('on_guard');
+        u.guardDown = false; // an explicit "guard everyone" overrides any earlier manual lower
         if (!u.onGuard) {
           u.onGuard = true;
           emit(state, { type: 'keyword_granted', unitId: u.unitId, keyword: 'on_guard' });

@@ -8,8 +8,9 @@ import { useEffect } from 'react';
 import type { SideState } from '@/core/combat';
 import { relicById } from '@/content';
 import { GEM, Sprite, spriteForKey } from '@/ui/art';
+import { SIZE, TINT } from '@/ui/theme';
 import { useBattle, shipFxKey, type BattleConfig, type BattleResult } from './useBattle';
-import { EmptySlot, HandCardView, MoralePips, ShipPanel, UnitToken } from './parts';
+import { CannonPips, EmptySlot, HandCardView, MonsterBand, MoralePips, ShipPanel, UnitToken } from './parts';
 import { SceneBackdrop } from './SceneBackdrop';
 import './combat.css';
 
@@ -58,6 +59,7 @@ export function CombatScreen({
                     key={`${row}-${col}`}
                     unit={unit}
                     fx={b.fx[unit.unitId]}
+                    anim={b.anim[unit.unitId]}
                     selected={b.selectedUnitId === unit.unitId}
                     actionable={isPlayer && !b.selection && b.actionableUnits.has(unit.unitId)}
                     targetable={targetable}
@@ -72,8 +74,9 @@ export function CombatScreen({
                     <Sprite
                       artKey={ghost.art}
                       fallback={spriteForKey(ghost.art)}
-                      primary={who === 'player' ? '#2bb1a8' : '#d2533f'}
-                      size={40}
+                      primary={who === 'player' ? TINT.player : TINT.enemy}
+                      size={SIZE.unit}
+                      state="death"
                       className="unit__sprite"
                     />
                   </div>
@@ -115,7 +118,7 @@ export function CombatScreen({
               disabled={!usable}
               onClick={usable ? () => b.actions.clickRelic(id) : undefined}
             >
-              <Sprite artKey={relic.art} fallback={GEM} primary="#f0a93a" size={26} />
+              <Sprite artKey={relic.art} fallback={GEM} primary={TINT.relic} size={SIZE.relic} />
             </button>
           );
         })}
@@ -124,7 +127,7 @@ export function CombatScreen({
 
   return (
     <div className="combat">
-      <SceneBackdrop />
+      <SceneBackdrop act={config.act} />
       {b.enemyToast && (
         <div className="enemytoast" key={b.enemyToast.id}>
           <span className="enemytoast__label">Enemy {b.enemyToast.kind === 'command' ? 'casts' : 'deploys'}</span>
@@ -139,6 +142,7 @@ export function CombatScreen({
             hp={s.player.shipHP}
             maxHp={s.player.shipMaxHP}
             fx={b.fx[shipFxKey('player')]}
+            anim={b.anim[shipFxKey('player')]}
             side="player"
           />
           {renderBoard(s.player, 'player')}
@@ -148,16 +152,21 @@ export function CombatScreen({
 
         <div className="side side--enemy">
           {renderBoard(s.enemy, 'enemy')}
-          <ShipPanel
-            name={s.enemy.boat.name}
-            artKey={s.enemy.boat.art}
-            hp={s.enemy.shipHP}
-            maxHp={s.enemy.shipMaxHP}
-            fx={b.fx[shipFxKey('enemy')]}
-            side="enemy"
-            targetable={b.targetShips.has('enemy')}
-            onClick={() => b.actions.clickShip('enemy')}
-          />
+          {s.enemy.noShip ? (
+            <MonsterBand name={s.enemy.boat.name} />
+          ) : (
+            <ShipPanel
+              name={s.enemy.boat.name}
+              artKey={s.enemy.boat.art}
+              hp={s.enemy.shipHP}
+              maxHp={s.enemy.shipMaxHP}
+              fx={b.fx[shipFxKey('enemy')]}
+              anim={b.anim[shipFxKey('enemy')]}
+              side="enemy"
+              targetable={b.targetShips.has('enemy')}
+              onClick={() => b.actions.clickShip('enemy')}
+            />
+          )}
         </div>
       </div>
 
@@ -169,12 +178,18 @@ export function CombatScreen({
             Use Ability
           </button>
         )}
+        {b.guardAction && (
+          <button type="button" className="btn btn--ghost btn--sm" onClick={b.actions.toggleGuard}>
+            {b.guardAction.label}
+          </button>
+        )}
         {b.selection && (
           <button type="button" className="btn btn--ghost btn--sm" onClick={b.actions.clearSelection}>
             Cancel
           </button>
         )}
         <span className="combat__spacer" />
+        <CannonPips total={s.player.cannons ?? 0} used={s.player.commandsThisTurn} />
         <MoralePips morale={s.player.morale} max={s.player.moraleMax} />
         <button type="button" className="btn btn--primary" onClick={b.actions.endPlayerTurn} disabled={!b.playerTurn}>
           End Turn

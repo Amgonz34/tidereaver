@@ -12,7 +12,7 @@ import type { Rng } from '@/core/rng';
 import { DRAFT_CHOICES, DRAFT_PICKS_MIN, SIGNATURE_RELIC_CHOICES } from '@/config/constants';
 import { SIGNATURE_RELICS, classCards, NEUTRAL_POOL } from '@/content';
 
-/** Number of draft picks for the slice (within the spec's 10–15 band). */
+/** Number of draft picks = the whole starting deck (lean: a small, focused deck). */
 export const DRAFT_PICKS = DRAFT_PICKS_MIN;
 
 /** Probability that a given draft slot rolls a neutral card instead of a class card (§7 skew). */

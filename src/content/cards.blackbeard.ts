@@ -10,18 +10,18 @@ import type { Card } from '@/schema';
 
 export const BLACKBEARD_CARDS: readonly Card[] = [
   {
-    id: 'bb_powder_monkey', name: 'Powder Monkey', type: 'crewmate', class: 'blackbeard', cost: 1, attack: 2, health: 1,
+    id: 'bb_powder_monkey', name: 'Powder Monkey', type: 'crewmate', class: 'blackbeard', cost: 2, attack: 3, health: 3,
     keywords: ['to_arms'], text: 'To Arms.', art: 'crew/bb_powder_monkey',
     upgrades: [{ health: '+1' }, { attack: '+1' }],
   },
   {
-    id: 'bb_firebrand', name: 'Firebrand', type: 'crewmate', class: 'blackbeard', cost: 2, attack: 3, health: 1,
+    id: 'bb_firebrand', name: 'Firebrand', type: 'crewmate', class: 'blackbeard', cost: 2, attack: 3, health: 2,
     keywords: ['to_arms', 'plunder'], text: 'To Arms. Plunder: draw a card next turn.', art: 'crew/bb_firebrand',
     triggers: { on_kill: [{ action: 'draw', target: 'self', value: 1, when: 'next_turn' }] },
     upgrades: [{ health: '+1' }, { attack: '+1' }],
   },
   {
-    id: 'bb_cutthroat', name: 'Cutthroat', type: 'crewmate', class: 'blackbeard', cost: 3, attack: 4, health: 2,
+    id: 'bb_cutthroat', name: 'Cutthroat', type: 'crewmate', class: 'blackbeard', cost: 3, attack: 4, health: 3,
     keywords: ['to_arms', 'plunder'], text: 'To Arms. Plunder: draw a card next turn.', art: 'crew/bb_cutthroat',
     triggers: { on_kill: [{ action: 'draw', target: 'self', value: 1, when: 'next_turn' }] },
     upgrades: [{ attack: '+1' }, { health: '+2' }],
@@ -39,13 +39,13 @@ export const BLACKBEARD_CARDS: readonly Card[] = [
     upgrades: [{ attack: '+1' }, { health: '+1' }],
   },
   {
-    id: 'bb_gunner', name: 'Reckless Gunner', type: 'crewmate', class: 'blackbeard', cost: 3, attack: 3, health: 2,
+    id: 'bb_gunner', name: 'Reckless Gunner', type: 'crewmate', class: 'blackbeard', cost: 3, attack: 3, health: 3,
     keywords: ['plunder'], text: 'Plunder: deal 2 damage to the enemy ship.', art: 'crew/bb_gunner',
     triggers: { on_kill: [{ action: 'damage', target: 'enemy_ship', value: 2 }] },
     upgrades: [{ attack: '+1' }, { setText: 'Plunder: deal 3 damage to the enemy ship.', addEffect: { trigger: 'on_kill', effect: { action: 'damage', target: 'enemy_ship', value: 1 } } }],
   },
   {
-    id: 'bb_brute', name: 'Pit Brute', type: 'crewmate', class: 'blackbeard', cost: 4, attack: 5, health: 3,
+    id: 'bb_brute', name: 'Pit Brute', type: 'crewmate', class: 'blackbeard', cost: 4, attack: 5, health: 4,
     keywords: ['to_arms'], text: 'To Arms. A wrecking ball with a cutlass.', art: 'crew/bb_brute',
     upgrades: [{ health: '+2' }, { attack: '+1' }],
   },
@@ -57,8 +57,8 @@ export const BLACKBEARD_CARDS: readonly Card[] = [
   },
   {
     id: 'bb_black_powder', name: 'Black Powder', type: 'command', class: 'blackbeard', cost: 2,
-    keywords: ['dead_shot'], text: 'Deal 3 damage to any target.', art: 'command/bb_black_powder',
-    effects: [{ action: 'damage', target: 'chosen', value: 3 }], targeting: 'enemy_any',
+    keywords: ['dead_shot'], text: 'Deal 4 damage to any target.', art: 'command/bb_black_powder',
+    effects: [{ action: 'damage', target: 'chosen', value: 4 }], targeting: 'enemy_any',
     upgrades: [{ setText: 'Deal 5 damage to any target.', addEffect: { trigger: null, effect: { action: 'damage', target: 'chosen', value: 2 } } }],
   },
   {
@@ -68,7 +68,7 @@ export const BLACKBEARD_CARDS: readonly Card[] = [
     upgrades: [{ setText: 'Your crew gain +3 Attack.', addEffect: { trigger: null, effect: { action: 'buff', target: 'ally_all', attack: 1, health: 0 } } }],
   },
   {
-    id: 'bb_scuttle', name: 'Scuttle', type: 'command', class: 'blackbeard', cost: 4,
+    id: 'bb_scuttle', name: 'Scuttle', type: 'command', class: 'blackbeard', cost: 3,
     keywords: ['dead_shot'], text: 'Dead Shot. Deal 5 damage to any target.', art: 'command/bb_scuttle',
     effects: [{ action: 'damage', target: 'chosen', value: 5 }], targeting: 'enemy_any',
     upgrades: [{ setText: 'Dead Shot. Deal 7 damage to any target.', addEffect: { trigger: null, effect: { action: 'damage', target: 'chosen', value: 2 } } }],

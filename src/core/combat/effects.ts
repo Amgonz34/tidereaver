@@ -9,7 +9,7 @@
 import { DEFAULT_DRAW_WHEN, HAND_CAP } from '@/config/constants';
 import type { Card, Effect, SlotRef, TargetSpec } from '@/schema';
 import type { Side } from './events';
-import { emit, opponentSide, sideOf, type BattleState, type CardInstance, type CrewUnit, type SideState } from './state';
+import { emit, hullTargetable, opponentSide, sideOf, type BattleState, type CardInstance, type CrewUnit, type SideState } from './state';
 import { emptySlots, frontMostOccupiedRow, isSlotEmpty, livingUnits, moveUnit, removeUnit, unitsInRow } from './board';
 import { dealDamageToShip, dealDamageToUnit, killUnit } from './damage';
 import { drawCards } from './piles';
@@ -189,8 +189,11 @@ export function legalChoices(spec: TargetSpec | 'none', state: BattleState, side
       const row = frontMostOccupiedRow(foe);
       return row === null ? [] : units(unitsInRow(foe, row), foeSide);
     }
-    case 'enemy_any':
-      return [...units(livingUnits(foe), foeSide), { kind: 'ship', side: foeSide }];
+    case 'enemy_any': {
+      // Dead-Shot reach offers the hull directly — but not while it's intangible (Wraith) or absent (no-ship).
+      const ship: EffectTarget[] = hullTargetable(foe) && !foe.noShip ? [{ kind: 'ship', side: foeSide }] : [];
+      return [...units(livingUnits(foe), foeSide), ...ship];
+    }
     case 'ally_any':
       return units(livingUnits(me), side);
     default:

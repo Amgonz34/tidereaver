@@ -10,7 +10,8 @@ export const STARTING_BOAT: Boat = {
   name: 'Weathered Sloop',
   grid: { rows: 1, cols: 2 },
   shipHP: 50, // medium range (~40–60, tunable)
-  drawPerTurn: 5,
+  drawPerTurn: 3, // lean hand to match the small starting deck
+  cannonSlots: 2, // opens with 1 cannon fitted; fit the 2nd at a Port
   art: 'boat/sloop',
   notes: 'No back row — every crewmate is exposed. Back-row mechanics do not exist on this boat.',
 };
@@ -21,7 +22,8 @@ export const UNLOCK_BOAT: Boat = {
   name: 'Brigantine',
   grid: { rows: 2, cols: 2 },
   shipHP: 60,
-  drawPerTurn: 5,
+  drawPerTurn: 3,
+  cannonSlots: 3,
   art: 'boat/brigantine',
   notes: 'Protected backline: crew behind an occupied front row are shielded until the front falls.',
 };
@@ -32,7 +34,8 @@ export const GALLEON_BOAT: Boat = {
   name: 'War Galleon',
   grid: { rows: 2, cols: 3 },
   shipHP: 75,
-  drawPerTurn: 6,
+  drawPerTurn: 4,
+  cannonSlots: 4,
   art: 'boat/galleon',
   notes: 'Six crew slots, a heavier hull, and a larger hand — room to build a real formation.',
 };

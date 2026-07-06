@@ -1,21 +1,17 @@
 /** Run router — renders the screen for the current run view and wires it to `useRun`. */
+import { useState } from 'react';
 import { boatById, CAPTAINS } from '@/content';
 import { unlockedBoatIds, unlockedCaptainIds, type Achievement, type MetaState } from '@/core/meta';
-import { DRAFT_PICKS, type IslandOutcome, type RunEvent, type RunState } from '@/core/run';
+import { DRAFT_PICKS, type IslandOutcome, type RewardBundle, type RunEvent, type RunState } from '@/core/run';
 import type { CaptainId, Card, Relic } from '@/schema';
 import { CombatScreen } from '@/ui/combat/CombatScreen';
 import { PixelSprite, SAILOR, SHIP, Sprite } from '@/ui/art';
+import { CAPTAIN_TINT, TINT } from '@/ui/theme';
 import { useRun } from './useRun';
 import { MapScreen } from './MapScreen';
 import { PortScreen } from './PortScreen';
 import { RelicChip, RunCard } from './parts';
 import './run.css';
-
-const CAPTAIN_TINT: Record<CaptainId, string> = {
-  blackbeard: '#d2533f',
-  burke: '#4a86c4',
-  davy_jones: '#9b6fd4',
-};
 
 function CaptainSelect({ meta, onChoose }: { meta: MetaState; onChoose: (id: CaptainId) => void }) {
   const unlocked = new Set(unlockedCaptainIds(meta));
@@ -44,7 +40,7 @@ function BoatSelect({ meta, onChoose }: { meta: MetaState; onChoose: (id: string
       <div className="captain__grid">
         {boats.map((b) => (
           <button key={b.id} type="button" className="captain__card" onClick={() => onChoose(b.id)}>
-            <Sprite artKey={b.art} fallback={SHIP} primary="#2bb1a8" size={56} className="captain__sprite" />
+            <Sprite artKey={b.art} fallback={SHIP} primary={TINT.boat} size={56} className="captain__sprite" />
             <h3>{b.name}</h3>
             <p className="captain__kw">
               grid {b.grid.cols}×{b.grid.rows} · {b.shipHP} HP · draw {b.drawPerTurn}
@@ -84,20 +80,77 @@ function RelicScreen({ choices, onPick }: { choices: Relic[]; onPick: (r: Relic)
   );
 }
 
-function RewardScreen({ choices, gold, onTake }: { choices: Card[]; gold: number; onTake: (c: Card | null) => void }) {
+function RewardScreen({
+  bundle,
+  onTakeCard,
+  onTakeRelic,
+  onTakeUpgrade,
+  onFinish,
+}: {
+  bundle: RewardBundle;
+  onTakeCard: (c: Card | null) => void;
+  onTakeRelic: (r: Relic | null) => void;
+  onTakeUpgrade: (uid: string | null) => void;
+  onFinish: () => void;
+}) {
+  const [cardDone, setCardDone] = useState(false);
+  const [relicDone, setRelicDone] = useState(false);
+  const [upgradeDone, setUpgradeDone] = useState(false);
+  const needCard = bundle.cards.length > 0 && !cardDone;
+  const needRelic = bundle.relics.length > 0 && !relicDone;
+  const needUpgrade = bundle.upgrades.length > 0 && !upgradeDone;
   return (
     <div className="run-screen reward">
-      <h2 className="run-title gameover__win">Victory!</h2>
-      <p className="reward__gold">+{gold} gold</p>
-      <p className="draft__progress">Choose a card reward</p>
-      <div className="choice-row">
-        {choices.map((c, i) => (
-          <RunCard key={`${c.id}-${i}`} card={c} onClick={() => onTake(c)} />
-        ))}
-      </div>
-      <button type="button" className="btn btn--ghost" onClick={() => onTake(null)}>
-        Skip
-      </button>
+      <h2 className="run-title gameover__win">Spoils of Battle</h2>
+      {bundle.gold > 0 && <p className="reward__gold">+{bundle.gold} gold</p>}
+
+      {needCard && (
+        <>
+          <p className="draft__progress">Choose a card</p>
+          <div className="choice-row">
+            {bundle.cards.map((c, i) => (
+              <RunCard key={`${c.id}-${i}`} card={c} onClick={() => { onTakeCard(c); setCardDone(true); }} />
+            ))}
+          </div>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => { onTakeCard(null); setCardDone(true); }}>
+            Skip card
+          </button>
+        </>
+      )}
+
+      {!needCard && needRelic && (
+        <>
+          <p className="draft__progress">Choose a relic</p>
+          <div className="choice-row choice-row--relics">
+            {bundle.relics.map((r) => (
+              <RelicChip key={r.id} relic={r} onClick={() => { onTakeRelic(r); setRelicDone(true); }} />
+            ))}
+          </div>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => { onTakeRelic(null); setRelicDone(true); }}>
+            Skip relic
+          </button>
+        </>
+      )}
+
+      {!needCard && !needRelic && needUpgrade && (
+        <>
+          <p className="draft__progress">Upgrade a card</p>
+          <div className="choice-row">
+            {bundle.upgrades.map((u) => (
+              <RunCard key={u.uid} card={u.card} level={u.level} badge="▲ Upgrade" note={u.delta} onClick={() => { onTakeUpgrade(u.uid); setUpgradeDone(true); }} />
+            ))}
+          </div>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => { onTakeUpgrade(null); setUpgradeDone(true); }}>
+            Skip upgrade
+          </button>
+        </>
+      )}
+
+      {!needCard && !needRelic && !needUpgrade && (
+        <button type="button" className="btn btn--primary" onClick={onFinish}>
+          Set Sail
+        </button>
+      )}
     </div>
   );
 }
@@ -155,10 +208,10 @@ function RunEnd({
     <div className={`run-screen end ${win ? 'end--win' : 'end--lose'}`}>
       <h1 className="end__title">{win ? 'VICTORY' : 'DEFEAT'}</h1>
       <p className="end__sub">
-        {win ? 'The Trade Lanes are yours — Act 1 cleared!' : 'Your ship is lost to the tides.'}
+        {win ? 'The Wraith is banished — the Ghost Tide is broken, and every sea is yours!' : 'Your ship is lost to the tides.'}
       </p>
       <div className={`end__portrait${win ? ' end__portrait--win' : ''}`}>
-        <PixelSprite art={win ? SAILOR : SHIP} primary={win ? CAPTAIN_TINT[captain] : '#7a8a96'} size={72} />
+        <PixelSprite art={win ? SAILOR : SHIP} primary={win ? CAPTAIN_TINT[captain] : TINT.lost} size={72} />
       </div>
       <p className="end__captain">{cap?.name}</p>
       <div className="end__stats">
@@ -202,19 +255,29 @@ export function RunApp({ onExit, resumeFrom }: { onExit: () => void; resumeFrom?
     case 'relic':
       return <RelicScreen choices={view.choices} onPick={actions.pickRelic} />;
     case 'map':
-      return run ? <MapScreen run={run} onChoose={actions.chooseNode} /> : null;
+      return run ? <MapScreen run={run} onChoose={actions.chooseNode} onDevJump={actions.devJumpToAct} /> : null;
     case 'combat':
       return <CombatScreen key={r.battleKey} config={view.config} onComplete={actions.onCombatComplete} />;
     case 'reward':
-      return <RewardScreen choices={view.choices} gold={view.gold} onTake={actions.takeReward} />;
+      return (
+        <RewardScreen
+          bundle={view.bundle}
+          onTakeCard={actions.takeRewardCard}
+          onTakeRelic={actions.takeRewardRelic}
+          onTakeUpgrade={actions.takeRewardUpgrade}
+          onFinish={actions.finishReward}
+        />
+      );
     case 'port':
       return run ? (
         <PortScreen
           run={run}
           shop={view.shop}
+          blackMarket={view.blackMarket}
           bought={r.bought}
           onBuy={actions.buyShopItem}
           onRepair={actions.repairHull}
+          onFitCannon={actions.fitCannon}
           onRemove={actions.removeDeckCard}
           onUpgrade={actions.upgradeDeckCard}
           onLeave={actions.leavePort}

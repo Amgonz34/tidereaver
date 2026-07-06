@@ -9,20 +9,22 @@ const emptyMeta = (): MetaState => ({ version: 1, achievements: [] });
 
 describe('achievements', () => {
   it('earns achievements once and reports newly-earned with their unlocks', () => {
-    const r1 = evaluateRun(emptyMeta(), { won: false, captain: 'blackbeard', battlesWon: 1 });
+    const r1 = evaluateRun(emptyMeta(), { won: false, captain: 'blackbeard', battlesWon: 1, actsCleared: 0 });
     expect(r1.newlyEarned.map((a) => a.id)).toContain('blooded');
-    expect(r1.meta.achievements).toContain('blooded');
+    expect(r1.newlyEarned.map((a) => a.id)).not.toContain('trade_lanes'); // no act cleared yet
 
-    const r2 = evaluateRun(r1.meta, { won: true, captain: 'blackbeard', battlesWon: 3 });
+    // Beat Thorn (Act 1) but died in Act 2: trade_lanes earns mid-run, the_deep does not.
+    const r2 = evaluateRun(r1.meta, { won: false, captain: 'blackbeard', battlesWon: 3, actsCleared: 1 });
     expect(r2.newlyEarned.map((a) => a.id)).toEqual(expect.arrayContaining(['seasoned', 'trade_lanes']));
     expect(r2.newlyEarned.find((a) => a.id === 'trade_lanes')?.unlocks?.boatId).toBe('brigantine');
-    expect(r2.newlyEarned.map((a) => a.id)).not.toContain('unsinkable'); // only 3 battles — not yet
+    expect(r2.newlyEarned.map((a) => a.id)).not.toContain('the_deep');
 
-    const r3 = evaluateRun(r2.meta, { won: true, captain: 'blackbeard', battlesWon: 9 });
-    expect(r3.newlyEarned.map((a) => a.id)).toEqual(['unsinkable']); // 6+ battles unlocks the Galleon
+    // Win the run (slay the Kraken): the_deep unlocks the Galleon.
+    const r3 = evaluateRun(r2.meta, { won: true, captain: 'blackbeard', battlesWon: 9, actsCleared: 2 });
+    expect(r3.newlyEarned.map((a) => a.id)).toEqual(['the_deep']);
     expect(r3.newlyEarned[0]?.unlocks?.boatId).toBe('galleon');
 
-    const r4 = evaluateRun(r3.meta, { won: true, captain: 'blackbeard', battlesWon: 9 });
+    const r4 = evaluateRun(r3.meta, { won: true, captain: 'blackbeard', battlesWon: 9, actsCleared: 2 });
     expect(r4.newlyEarned).toHaveLength(0); // nothing new
   });
 

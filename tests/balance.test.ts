@@ -15,26 +15,29 @@ import { describe, it, expect } from 'vitest';
 import { createRng } from '@/core/rng';
 import { createBattle, endTurn, startBattle, type BattleState } from '@/core/combat';
 import { enemyStep, playerTurn } from '@/core/ai';
-import { CARD_UPGRADE_CAP } from '@/config/constants';
+import { CARD_UPGRADE_CAP, DESIGNED_ACTS } from '@/config/constants';
+import { difficultyStatScale, resolveAiProfile, scaleEnemyBoat, scaleEnemyCard, type Difficulty, type EncounterTier } from '@/config/ai';
 import { cardById } from '@/content';
 import {
   addCard,
   addGold,
   addRelic,
+  advanceAct,
   applyRunEffects,
   availableNext,
   createRun,
   DRAFT_PICKS,
   encounterForNode,
-  goldReward,
   PRICES,
   repair,
   resolveDeck,
   rollCardChoices,
-  rollCardRewards,
   rollEvent,
   rollIsland,
+  rollReward,
   rollSignatureRelics,
+  upgradeCard,
+  type RewardTier,
   type RunState,
 } from '@/core/run';
 import type { Boat, BossId, Card, CaptainId } from '@/schema';
@@ -63,7 +66,9 @@ function enemyTurn(s: BattleState): void {
   }
 }
 
-function simulateBattle(run: RunState, enc: { boat: Boat; deck: Card[]; boss?: BossId }): BattleStat {
+function simulateBattle(run: RunState, enc: { boat: Boat; deck: Card[]; boss?: BossId; tier: EncounterTier; aiLevel?: number; noShip?: boolean }): BattleStat {
+  const aiProfile = resolveAiProfile(run.act, enc.tier, enc.aiLevel, run.difficulty);
+  const scale = difficultyStatScale(run.difficulty);
   const s = createBattle({
     rng: createRng(run.rng.int(0, 0x7fffffff)),
     player: {
@@ -72,8 +77,9 @@ function simulateBattle(run: RunState, enc: { boat: Boat; deck: Card[]; boss?: B
       shipHP: run.shipHP,
       shipMaxHP: run.shipMaxHP,
       relics: run.relics.map((r) => r.id),
+      cannons: run.cannons.length,
     },
-    enemy: { boat: enc.boat, deck: enc.deck, boss: enc.boss },
+    enemy: { boat: scaleEnemyBoat(enc.boat, scale), deck: enc.deck.map((c) => scaleEnemyCard(c, scale)), boss: enc.boss, aiProfile, noShip: enc.noShip },
     cardResolver: (id) => { try { return cardById(id); } catch { return undefined; } },
   });
   startBattle(s);
@@ -113,6 +119,18 @@ function autoDraft(run: RunState, captain: CaptainId): void {
   }
   const relics = rollSignatureRelics(run.rng, captain);
   if (relics[0]) addRelic(run, relics[0]);
+}
+
+/** Apply a tier's reward bundle: bank gold, take the best card, grab a relic, upgrade a card. */
+function grantReward(run: RunState, _captain: CaptainId, tier: RewardTier): void {
+  const bundle = rollReward(run.rng, run, tier);
+  addGold(run, bundle.gold);
+  const bestCard = [...bundle.cards].sort((a, b) => cardValue(b) - cardValue(a))[0];
+  if (bestCard) addCard(run, bestCard.id);
+  if (bundle.relics[0]) addRelic(run, bundle.relics[0]);
+  // Upgrade the highest-value offered card.
+  const bestUp = [...bundle.upgrades].sort((a, b) => cardValue(b.card) - cardValue(a.card))[0];
+  if (bestUp) upgradeCard(run, bestUp.uid);
 }
 
 function chooseNode(run: RunState, nexts: string[]): string {
@@ -159,18 +177,18 @@ interface RunResult {
   battles: number;
   endHP: number;
   deathTier: Tier | null;
-  battleStats: { tier: Tier; stat: BattleStat }[];
+  battleStats: { tier: Tier; act: number; stat: BattleStat }[];
 }
 
-function simulateRun(captain: CaptainId, seed: number): RunResult {
-  const run = createRun({ captain, seed, upgradeCap: CARD_UPGRADE_CAP });
+function simulateRun(captain: CaptainId, seed: number, difficulty: Difficulty = 'normal'): RunResult {
+  const run = createRun({ captain, seed, upgradeCap: CARD_UPGRADE_CAP, difficulty });
   autoDraft(run, captain);
 
-  const battleStats: { tier: Tier; stat: BattleStat }[] = [];
+  const battleStats: { tier: Tier; act: number; stat: BattleStat }[] = [];
   const fight = (tier: Tier): BattleStat | 'lost' => {
-    const enc = encounterForNode(run.rng, tier);
+    const enc = encounterForNode(run.rng, tier, run.act);
     const stat = simulateBattle(run, enc);
-    battleStats.push({ tier, stat });
+    battleStats.push({ tier, act: run.act, stat });
     run.shipHP = stat.playerHP;
     if (stat.winner !== 'player' || run.shipHP <= 0) return 'lost';
     run.battlesWon += 1;
@@ -191,12 +209,16 @@ function simulateRun(captain: CaptainId, seed: number): RunResult {
         return { won: false, battles: run.battlesWon, endHP: 0, deathTier: type, battleStats };
       }
       if (type === 'reckoning') {
-        return { won: true, battles: run.battlesWon, endHP: run.shipHP, deathTier: null, battleStats };
+        if (run.act >= DESIGNED_ACTS) {
+          return { won: true, battles: run.battlesWon, endHP: run.shipHP, deathTier: null, battleStats };
+        }
+        // Cleared an act boss — patch up (25%), take the spoils, sail on to the next act's fresh map.
+        advanceAct(run);
+        grantReward(run, captain, 'reckoning');
+        pos = null;
+        continue;
       }
-      addGold(run, goldReward(run.rng, type));
-      const rewards = rollCardRewards(run.rng, captain);
-      const best = [...rewards].sort((a, b) => cardValue(b) - cardValue(a))[0];
-      if (best) addCard(run, best.id);
+      grantReward(run, captain, type);
     } else if (type === 'port') {
       visitPort(run);
     } else if (type === 'event') {
@@ -230,51 +252,47 @@ describe('Act 1 balance simulation', () => {
     lines.push('');
     lines.push(`=== Tidereaver — Act 1 balance (${RUNS_PER_CAPTAIN} runs/captain, auto-player vs stock AI) ===`);
 
-    const tierAgg: Record<Tier, { wins: number; total: number; turns: number[] }> = {
-      skirmish: { wins: 0, total: 0, turns: [] },
-      bounty: { wins: 0, total: 0, turns: [] },
-      reckoning: { wins: 0, total: 0, turns: [] },
-    };
+    type Agg = { wins: number; total: number; turns: number[] };
+    const blankAgg = (): Agg => ({ wins: 0, total: 0, turns: [] });
+    // Encounter success split by ZONE (act) × tier — collected from NORMAL runs only.
+    const zoneAgg: Record<number, Record<Tier, Agg>> = {};
 
-    for (const captain of CAPTAINS) {
-      let won = 0;
-      const battlesPerRun: number[] = [];
-      const endHPs: number[] = [];
-      const deaths: Record<string, number> = {};
-
-      for (let i = 0; i < RUNS_PER_CAPTAIN; i++) {
-        const r = simulateRun(captain, 1000 + i);
-        if (r.won) {
-          won += 1;
-          endHPs.push(r.endHP);
-        } else if (r.deathTier) {
-          deaths[r.deathTier] = (deaths[r.deathTier] ?? 0) + 1;
+    // --- Easy/Normal/Hard sweep: run win-rate per difficulty × captain (the AI knob's effect) ---
+    lines.push('');
+    lines.push('  run win-rate by global difficulty (the AI knob):');
+    for (const difficulty of ['easy', 'normal', 'hard'] as Difficulty[]) {
+      const cells: string[] = [];
+      for (const captain of CAPTAINS) {
+        let won = 0;
+        for (let i = 0; i < RUNS_PER_CAPTAIN; i++) {
+          const r = simulateRun(captain, 1000 + i, difficulty);
+          if (r.won) won += 1;
+          if (difficulty === 'normal') {
+            for (const { tier, act, stat } of r.battleStats) {
+              const zone = (zoneAgg[act] ??= { skirmish: blankAgg(), bounty: blankAgg(), reckoning: blankAgg() });
+              zone[tier].total += 1;
+              zone[tier].turns.push(stat.turns);
+              if (stat.winner === 'player') zone[tier].wins += 1;
+            }
+          }
         }
-        battlesPerRun.push(r.battles);
-        for (const { tier, stat } of r.battleStats) {
-          tierAgg[tier].total += 1;
-          tierAgg[tier].turns.push(stat.turns);
-          if (stat.winner === 'player') tierAgg[tier].wins += 1;
-        }
+        cells.push(`${captain.slice(0, 5).padEnd(5)} ${pct(won, RUNS_PER_CAPTAIN).padStart(6)}`);
       }
-
-      lines.push('');
-      lines.push(`• ${captain.toUpperCase()}`);
-      lines.push(`    run win-rate : ${pct(won, RUNS_PER_CAPTAIN)}  (${won}/${RUNS_PER_CAPTAIN})`);
-      lines.push(`    avg battles  : ${avg(battlesPerRun).toFixed(1)} survived`);
-      lines.push(`    avg end HP   : ${won ? avg(endHPs).toFixed(1) : '—'} (winning runs)`);
-      const deathStr = Object.entries(deaths).map(([t, n]) => `${t} ${n}`).join(', ') || 'none recorded';
-      lines.push(`    deaths by tier: ${deathStr}`);
-
-      expect(won).toBeGreaterThanOrEqual(0);
-      expect(won).toBeLessThanOrEqual(RUNS_PER_CAPTAIN);
+      lines.push(`    ${difficulty.toUpperCase().padEnd(7)} ${cells.join('   ')}`);
     }
 
+    const zoneName: Record<number, string> = { 1: 'The Trade Lanes', 2: 'The Deep', 3: 'The Ghost Tide' };
+    const bossName: Record<number, string> = { 1: 'Thorn', 2: 'Kraken', 3: 'Wraith' };
     lines.push('');
-    lines.push('  battle win-rate by tier (all captains):');
-    for (const tier of ['skirmish', 'bounty', 'reckoning'] as Tier[]) {
-      const a = tierAgg[tier];
-      lines.push(`    ${tier.padEnd(10)} ${pct(a.wins, a.total).padStart(6)}  over ${String(a.total).padStart(4)} fights, avg ${avg(a.turns).toFixed(1)} turns`);
+    lines.push('  encounter success-rate by ZONE (NORMAL difficulty, all captains):');
+    for (const act of Object.keys(zoneAgg).map(Number).sort()) {
+      const z = zoneAgg[act]!;
+      lines.push(`    ── Act ${act} · ${zoneName[act] ?? `Act ${act}`} ──`);
+      for (const tier of ['skirmish', 'bounty', 'reckoning'] as Tier[]) {
+        const a = z[tier];
+        const label = tier === 'reckoning' ? `boss (${bossName[act] ?? '?'})` : tier;
+        lines.push(`      ${label.padEnd(14)} ${pct(a.wins, a.total).padStart(6)}  over ${String(a.total).padStart(4)} fights, avg ${avg(a.turns).toFixed(1)} turns`);
+      }
     }
     lines.push('');
     lines.push('===============================================================================');

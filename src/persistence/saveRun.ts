@@ -12,7 +12,7 @@ import { createRng } from '@/core/rng';
 import type { RunState } from '@/core/run';
 import { storage, STORAGE_KEYS } from './storage';
 
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2; // bumped for RunState.cannons — older saves are discarded rather than migrated
 
 interface RunSave {
   version: number;

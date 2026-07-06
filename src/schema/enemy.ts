@@ -32,8 +32,8 @@ export interface EnemyFormation {
   placeholder?: boolean;
 }
 
-/** Named boss with a scripted signature mechanic (§14). Currently only Act 1's Thorn. */
-export type BossId = 'thorn';
+/** Named boss with a scripted signature mechanic (§14). Act 1 Thorn, Act 2 Kraken, Act 3 the Wraith. */
+export type BossId = 'thorn' | 'kraken' | 'wraith';
 
 /** A concrete combat encounter behind a map node: an enemy ship + its deck, at a difficulty tier. */
 export interface Encounter {
@@ -44,4 +44,12 @@ export interface Encounter {
   deck: Card[];
   /** Set on Reckoning bosses to run their signature mechanic (e.g. Thorn's "Lockdown"). */
   boss?: BossId;
+  /** Behind-the-scenes per-encounter AI-level override (see config/ai.ts); falls back to the zone base. */
+  aiLevel?: number;
+  /**
+   * §13 NO-SHIP formations (`monster_group` / `solo_simple`): the creatures ARE the enemy — there is
+   * no hull behind them. The side opens with its full set of creatures on the grid and is defeated
+   * when the LAST one dies (nothing to chip, no spillover). Leave unset for ship-like formations.
+   */
+  noShip?: boolean;
 }

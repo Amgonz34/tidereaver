@@ -21,6 +21,11 @@ export interface Boat {
   shipHP: number;
   /** Cards drawn at the start of each turn (effects can modify on top; never exceed HAND_CAP). */
   drawPerTurn: number;
+  /**
+   * How many cannon slots the ship has = the MAX Captain Commands it can fire per turn once fully
+   * fitted. Player boats set this; enemy boats may omit it (the command cap is player-only for now).
+   */
+  cannonSlots?: number;
   art: string;
   notes?: string;
 }

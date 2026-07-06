@@ -14,13 +14,19 @@ export const HAND_CAP = 15;
 export const MORALE_START = 1;
 export const MORALE_GROWTH = 1;
 export const MORALE_CAP = 6;
+/**
+ * First-turn Morale FLOOR (designer choice 2026-06-28). The opener gets at least this much so you can
+ * field a sturdier turn-1 board (a 2-drop, or two bodies) instead of a lone fragile 1-drop that the
+ * enemy's starting vanguard instantly kills. Only lifts turn 1 — the rest of the curve is unchanged.
+ */
+export const MORALE_OPENING = 2;
 
 /** Printed crew stat sanity range, used by content validation (§4, §18). */
 export const CREW_STAT_MIN = 1;
 export const CREW_STAT_MAX = 8;
 
-/** Draft — "Fitting Out Your Ship" (§7). */
-export const DRAFT_PICKS_MIN = 10;
+/** Draft — "Fitting Out Your Ship" (§7). Lean starting deck (designer choice 2026-06-28: 6). */
+export const DRAFT_PICKS_MIN = 6;
 export const DRAFT_PICKS_MAX = 15;
 export const DRAFT_CHOICES = 3;
 
@@ -31,6 +37,9 @@ export const POST_FIGHT_REWARD_CHOICES = 3;
 /** Card upgrades (§10). The Limes relic raises the cap by `LIMES_UPGRADE_BONUS` at runtime. */
 export const CARD_UPGRADE_CAP = 2;
 export const LIMES_UPGRADE_BONUS = 1;
+
+/** Number of acts with designed content (§9: 3 acts). Beat the final act's boss (the Wraith) to win. */
+export const DESIGNED_ACTS = 3;
 
 /** Default status durations (turns). Per-card values override these (§5, §18). */
 export const STATUS_DEFAULTS = {

@@ -5,7 +5,8 @@
  * route you've already sailed is green, and everything else is faint.
  */
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { availableNext, type NodeType, type RunState } from '@/core/run';
+import { DESIGNED_ACTS, DEV_UNLOCK_ALL } from '@/config/constants';
+import { actName, availableNext, type NodeType, type RunState } from '@/core/run';
 import { RunHud } from './parts';
 
 const ICON: Record<NodeType, string> = {
@@ -18,7 +19,7 @@ const LABEL: Record<NodeType, string> = {
 interface Pt { x: number; y: number }
 interface Edge { fromId: string; toId: string; from: Pt; to: Pt }
 
-export function MapScreen({ run, onChoose }: { run: RunState; onChoose: (id: string) => void }) {
+export function MapScreen({ run, onChoose, onDevJump }: { run: RunState; onChoose: (id: string) => void; onDevJump?: (act: number) => void }) {
   const reachable = new Set(availableNext(run.map, run.nodeId));
   const colsRef = useRef<HTMLDivElement>(null);
   const nodeRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -67,8 +68,18 @@ export function MapScreen({ run, onChoose }: { run: RunState; onChoose: (id: str
   return (
     <div className="run-screen map">
       <RunHud run={run} />
-      <h2 className="run-title">The Trade Lanes</h2>
+      <h2 className="run-title">Act {run.act} · {actName(run.act)}</h2>
       <p className="map__hint">Chart your course — gold routes are open to you →</p>
+      {DEV_UNLOCK_ALL && onDevJump && (
+        <div className="map__dev" title="Dev only — jump to an act for playtesting">
+          <span>DEV ▸ jump to act:</span>
+          {Array.from({ length: DESIGNED_ACTS }, (_, i) => i + 1).map((a) => (
+            <button key={a} type="button" className="btn btn--sm" disabled={a === run.act} onClick={() => onDevJump(a)}>
+              {a}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mapboard">
         <div className="mapcols" ref={colsRef}>
           <svg className="mapedges" width={size.w} height={size.h} viewBox={`0 0 ${size.w} ${size.h}`} aria-hidden>
@@ -85,6 +96,7 @@ export function MapScreen({ run, onChoose }: { run: RunState; onChoose: (id: str
                 const cls = [
                   'mapnode',
                   `mapnode--${node.type}`,
+                  node.blackMarket ? 'mapnode--blackmarket' : '',
                   isReachable ? 'mapnode--reachable' : '',
                   run.cleared.includes(id) ? 'mapnode--cleared' : '',
                   run.nodeId === id ? 'mapnode--current' : '',
@@ -97,10 +109,10 @@ export function MapScreen({ run, onChoose }: { run: RunState; onChoose: (id: str
                     className={cls}
                     onClick={isReachable ? () => onChoose(id) : undefined}
                     disabled={!isReachable}
-                    title={LABEL[node.type]}
+                    title={node.blackMarket ? 'Black Market' : LABEL[node.type]}
                   >
-                    <span className="mapnode__icon">{ICON[node.type]}</span>
-                    <span className="mapnode__label">{LABEL[node.type]}</span>
+                    <span className="mapnode__icon">{node.blackMarket ? '✦' : ICON[node.type]}</span>
+                    <span className="mapnode__label">{node.blackMarket ? 'Black Market' : LABEL[node.type]}</span>
                   </button>
                 );
               })}

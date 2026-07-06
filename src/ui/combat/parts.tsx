@@ -2,10 +2,11 @@
 import type { KeywordId } from '@/schema';
 import type { CardInstance, CrewUnit } from '@/core/combat';
 import { HEART, PixelSprite, SHIP, Sprite, spriteForCard, SWORD } from '@/ui/art';
+import { SIZE, TINT } from '@/ui/theme';
 
-const PLAYER_TINT = '#2bb1a8';
-const ENEMY_TINT = '#d2533f';
-const CARD_TINT = '#2bb1a8';
+const PLAYER_TINT = TINT.player;
+const ENEMY_TINT = TINT.enemy;
+const CARD_TINT = TINT.crew;
 
 function StatRow({ attack, health }: { attack: number; health: number }) {
   return (
@@ -87,6 +88,16 @@ export function ShipBar({
   );
 }
 
+/** A no-ship enemy (§13 monster group / solo beast): just a nameplate — the creatures ARE the threat. */
+export function MonsterBand({ name }: { name: string }) {
+  return (
+    <div className="monsterband">
+      <span className="monsterband__name">{name}</span>
+      <span className="monsterband__tag">Slay them all</span>
+    </div>
+  );
+}
+
 /** A ship at one end of the broadside arena: sprite + name + HP bar (clickable when in range). */
 export function ShipPanel({
   name,
@@ -94,6 +105,7 @@ export function ShipPanel({
   hp,
   maxHp,
   fx,
+  anim,
   targetable,
   side,
   onClick,
@@ -103,6 +115,8 @@ export function ShipPanel({
   hp: number;
   maxHp: number;
   fx?: string;
+  /** Animation state for an animated ship asset (idle/hurt/cast…). */
+  anim?: string;
   targetable?: boolean;
   side: 'player' | 'enemy';
   onClick?: () => void;
@@ -115,7 +129,7 @@ export function ShipPanel({
       onClick={onClick}
       disabled={!targetable}
     >
-      <Sprite artKey={artKey} fallback={SHIP} primary={side === 'player' ? PLAYER_TINT : ENEMY_TINT} size={84} className="shipp__sprite" />
+      <Sprite artKey={artKey} fallback={SHIP} primary={side === 'player' ? PLAYER_TINT : ENEMY_TINT} size={SIZE.ship} state={anim} className="shipp__sprite" />
       <span className="shipp__name">{name}</span>
       <span className="shipp__bar">
         <span className="shipp__fill" style={{ width: `${pct}%` }} />
@@ -131,6 +145,19 @@ export function MoralePips({ morale, max }: { morale: number; max: number }) {
     <span className="morale" title={`Morale ${morale}/${max}`}>
       {Array.from({ length: total }, (_, i) => (
         <span key={i} className={`morale__pip${i < morale ? ' morale__pip--full' : ''}`} />
+      ))}
+    </span>
+  );
+}
+
+/** Cannon slots = Captain Commands you can still fire this turn (each command spends one). */
+export function CannonPips({ total, used }: { total: number; used: number }) {
+  if (total <= 0) return null;
+  const ready = Math.max(0, total - used);
+  return (
+    <span className="cannons" title={`Cannons — ${ready}/${total} Captain Commands left this turn`}>
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} className={`cannons__pip${i < ready ? ' cannons__pip--ready' : ''}`} />
       ))}
     </span>
   );
@@ -156,6 +183,7 @@ export function UnitToken({
   actionable,
   targetable,
   fx,
+  anim,
   onClick,
 }: {
   unit: CrewUnit;
@@ -163,6 +191,8 @@ export function UnitToken({
   actionable?: boolean;
   targetable?: boolean;
   fx?: string;
+  /** Animation state for an animated crew asset (idle/attack/hurt/death…). */
+  anim?: string;
   onClick?: () => void;
 }) {
   const cls = [
@@ -185,7 +215,8 @@ export function UnitToken({
         artKey={unit.source.card.art}
         fallback={spriteForCard(unit.source.card)}
         primary={unit.side === 'player' ? PLAYER_TINT : ENEMY_TINT}
-        size={40}
+        size={SIZE.unit}
+        state={anim}
         className="unit__sprite"
       />
       <span className="unit__name">{unit.name}</span>
@@ -246,7 +277,7 @@ export function HandCardView({
   return (
     <button type="button" className={cls} onClick={onClick} title={cardTip(card)}>
       <span className="hcard__cost">{card.cost}</span>
-      <Sprite artKey={card.art} fallback={spriteForCard(card)} primary={isCrew ? CARD_TINT : undefined} size={42} className="hcard__sprite" />
+      <Sprite artKey={card.art} fallback={spriteForCard(card)} primary={isCrew ? CARD_TINT : undefined} size={SIZE.card} className="hcard__sprite" />
       <span className="hcard__name">{card.name}</span>
       <Keywords keywords={card.keywords} />
       {isCrew ? <StatRow attack={card.attack} health={card.health} /> : <span className="hcard__type">Command</span>}

@@ -17,6 +17,8 @@ export interface MapNode {
   col: number;
   /** Reachable node ids in the next row. */
   next: string[];
+  /** Port flavor (§9): a Black Market offers rarer/pricier goods. Only set on `port` nodes. */
+  blackMarket?: boolean;
 }
 
 export interface GameMap {
@@ -38,8 +40,10 @@ function pickTargets(rng: Rng, node: MapNode, curLen: number, next: string[], no
 }
 
 function assignTypes(rng: Rng, rows: string[][], nodes: Record<string, MapNode>): void {
+  const lastContentRow = rows.length - 2; // exclude the boss row
+  const portStart = Math.max(1, Math.floor(lastContentRow * 0.5)); // ports only from the middle onward
   let ports = 0;
-  for (let r = 1; r < rows.length - 1; r++) {
+  for (let r = 1; r <= lastContentRow; r++) {
     for (const id of rows[r] ?? []) {
       const roll = rng.next();
       let type: NodeType;
@@ -48,15 +52,22 @@ function assignTypes(rng: Rng, rows: string[][], nodes: Record<string, MapNode>)
       else if (roll < 0.8) type = 'island';
       else if (roll < 0.9) type = 'bounty';
       else type = 'port';
-      if (type === 'port' && ports >= MAX_PORTS) type = 'skirmish';
+      // Ports cluster toward the middle-to-end of the route; early rows can't be ports.
+      if (type === 'port' && (ports >= MAX_PORTS || r < portStart)) type = 'skirmish';
       if (type === 'port') ports += 1;
       const node = nodes[id];
-      if (node) node.type = type;
+      if (node) {
+        node.type = type;
+        // Black Market: a minority of ports (§9) — rarer, pricier, better goods.
+        if (type === 'port' && rng.next() < 0.35) node.blackMarket = true;
+      }
     }
   }
   if (ports === 0) {
-    const midRow = rows[Math.floor(rows.length / 2)] ?? [];
-    const id = midRow[rng.int(0, Math.max(0, midRow.length - 1))];
+    // Guarantee at least one port, placed in the back half of the route.
+    const r = rng.int(portStart, lastContentRow);
+    const row = rows[r] ?? [];
+    const id = row[rng.int(0, Math.max(0, row.length - 1))];
     const node = id ? nodes[id] : undefined;
     if (node) node.type = 'port';
   }
