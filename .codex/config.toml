@@ -1,0 +1,7 @@
+[mcp_servers.asset-gen]
+command = "npx"
+args = ["mcp-game-asset-gen"]
+env_vars = ["GEMINI_API_KEY"]
+
+[mcp_servers.asset-gen.env]
+ALLOWED_TOOLS = "gemini_generate_image,generate_character_sheet,generate_texture"
